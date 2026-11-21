@@ -43,7 +43,10 @@ export interface Verse {
 
 export interface Word {
   position: number;
+  /** the whole word as written, prefixes and suffixes included (بِسْمِ) */
   arabic: string | null;
+  /** its stem, as the morphology reads it (سْمِ): the text the per-form lists and shades are keyed by */
+  form: string | null;
   gloss: string | null;
   transliteration: string | null;
   lemma: string | null;

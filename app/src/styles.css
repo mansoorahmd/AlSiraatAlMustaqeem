@@ -393,6 +393,7 @@ a { color: var(--lapis); }
   max-width: 12rem;
 }
 .settings-select:focus { outline: none; border-color: var(--lapis); }
+
 .settings-select:disabled { opacity: 0.5; }
 
 /* --- research home / dashboard --- */
@@ -4056,6 +4057,80 @@ a { color: var(--lapis); }
   .guide-toc-blurb { display: none; }
   .guide-chapter { padding: 0.9rem 1rem; }
 }
+
+/* ---- "how it works" clips (components/ClipPlayer.tsx) ---- */
+/* the button that opens a screen's clip: a secondary action outside a toolbar, so it has an edge */
+.ctl.how-btn { border-color: var(--paper-edge); background: var(--paper); color: var(--ink); }
+.how-ic { flex: none; width: 1.1rem; text-align: center; font-size: 0.75em; color: var(--lapis); }
+/* on a line of its own under a screen's heading. A subtitle leaves 1.5rem below itself for the
+   page; the button belongs with the heading, so it steps back up into that space. */
+.how-row { margin: 0; }
+.subtitle + .how-row { margin-top: -0.8rem; }
+.sheet > .how-row { margin-bottom: 1.2rem; }
+.acct-section .how-row, .lp-how { margin: 0.2rem 0 0.6rem; }
+.fab-panel .how-btn { align-self: stretch; }
+/* over any dialog it was opened from (the indication editor is one) */
+.clip-overlay { z-index: 120; }
+/* the dialog: never taller than the screen. The width is also held to what the height can show,
+   so the picture is never the part that scrolls. */
+.clip-modal {
+  width: min(64rem, 100%, calc((90vh - 11rem) * 16 / 9));
+  min-width: min(20rem, 100%);
+  max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lift); text-align: start;
+}
+.clip-modal.has-list { width: min(64rem, 100%, calc((90vh - 15rem) * 16 / 9)); }
+.clip-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--paper-edge); }
+.clip-head-text { min-width: 0; }
+.clip-title { margin: 0; font-weight: 600; color: var(--ink); line-height: 1.9; }
+.clip-sub { margin: 0; font-size: var(--fs-label); color: var(--ink-faint); }
+.ctl.clip-close { flex: none; border-color: var(--paper-edge); color: var(--ink); }
+.clip-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.8rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.7rem; }
+/* the clips of one screen: one grid, equal columns */
+.clip-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.4rem; }
+.ctl.clip-pick { justify-content: space-between; min-width: 0; border-color: var(--paper-edge); background: var(--paper); color: var(--ink-soft); }
+.ctl.clip-pick.active { border-color: var(--ink-faint); color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold); }
+.clip-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.clip-pick-len { flex: none; font-size: var(--fs-label); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.clip-choose { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.7rem; }
+.clip-choose-label { font-size: var(--fs-label); color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clip-select { width: 100%; min-width: 0; max-width: none; }
+.clip-player { display: flex; flex-direction: column; gap: 0.6rem; }
+.clip-stage { position: relative; aspect-ratio: 16 / 9; width: 100%; border: 1px solid var(--paper-edge);
+  border-radius: 8px; overflow: hidden; background: var(--paper-warm); }
+.clip-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.clip-hit { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center;
+  appearance: none; border: 0; padding: 0; background: transparent; cursor: pointer; font-family: var(--font-ui); }
+.clip-hit:disabled { cursor: default; }
+.clip-hit:focus-visible { outline: 2px solid var(--lapis); outline-offset: -4px; }
+.clip-big { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 999px;
+  background: rgba(24, 24, 27, 0.72); color: #fff; font-size: 1.6rem; line-height: 1; }
+.clip-hit:hover .clip-big { background: rgba(24, 24, 27, 0.88); }
+.clip-wait { padding: 0.3rem 0.7rem; border-radius: 8px; background: var(--paper); border: 1px solid var(--paper-edge);
+  font-size: var(--fs-small); color: var(--ink-soft); }
+.clip-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; }
+.ctl.clip-play { border-color: var(--paper-edge); color: var(--ink); padding-inline: 0.5rem; }
+.clip-ic { width: 1.4rem; text-align: center; font-size: 0.8rem; }
+.clip-range { width: 100%; min-width: 0; margin: 0; accent-color: var(--lapis); cursor: pointer; }
+.clip-range:disabled { cursor: default; }
+.clip-time { font-size: var(--fs-label); color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clip-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: 8px; font-size: var(--fs-small); line-height: 1.9;
+  color: var(--wax-dark); background: rgba(185, 28, 28, 0.06); border: 1px solid rgba(185, 28, 28, 0.25); }
+/* the actions stay in reach whatever the body does */
+.clip-foot { flex: none; position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: 0.6rem; padding: 0.7rem 1.1rem; background: var(--paper); border-top: 1px solid var(--paper-edge); }
+.clip-foot-note { flex: 1 1 12rem; font-size: var(--fs-label); color: var(--ink-faint); }
+.clip-foot .ctl:not(.primary) { border-color: var(--paper-edge); color: var(--ink); }
+/* a Guide chapter's clips, under "Watch": rows of equal columns, each a button */
+.guide-watch { margin: 0 0 1rem; padding: 0.7rem 0.8rem; border-radius: 8px; background: var(--paper-warm); max-width: 46rem; }
+.guide-watch-title { margin: 0 0 0.5rem; font-size: var(--fs-label); color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; }
+.guide-watch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem; }
+.ctl.guide-watch-item { justify-content: flex-start; min-width: 0; border-color: var(--paper-edge); background: var(--paper); color: var(--ink); }
+.guide-watch-name { flex: 1 1 auto; min-width: 0; text-align: start; overflow: hidden; text-overflow: ellipsis; }
+.guide-watch-len { flex: none; font-size: var(--fs-label); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
 /* ============ search by grammar (screens/GrammarSearch.tsx) ============
    Ready-made constructions as cards in one grid, a builder of up to four word slots (one grid,

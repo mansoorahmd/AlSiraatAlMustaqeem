@@ -62,6 +62,13 @@ word_segments
            root_form_id → root_forms (STEM only), verb/noun morphology features, …
 ```
 
+A word as the reader gets it (`/verses/:key/words`, `?words=true`) carries `arabic`, the whole
+word (its segments joined: بِسْمِ), and `form`, its stem as the morphology reads it (the STEM
+segment, the same text as `word_occurrences.form_arabic`: سْمِ). The two differ for 42,448 of the
+77,915 words that have a stem. Where a word has two stems (486 words, particles such as إِنَّمَا),
+`form` is the one its own lemma names. Anything keyed by a form (a per-form meaning, a row of
+the evidence drawer) is found with `form`, never with `arabic`.
+
 ### Translations & search
 
 ```

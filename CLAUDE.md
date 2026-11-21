@@ -99,7 +99,7 @@ npm run set-password -w @alsiraat/server -- you@example.org 'a password'
 | `DEPLOY.md` | running it on a VPS with Docker |
 | `DESKTOP.md` | the Electron shell |
 | `mobile/README.md` | the Android app |
-| `docs/atlas.json` | the structured map: access model, endpoints, phase status, the decision log with the why, a file map (`atlas.html` is its human view; update both together) |
+| `docs/atlas.json` | the structured map: access model, endpoints, phase status, the decision log with the why, a file map, the clips and their films (`atlas.html` is its human view; update both together) |
 
 Server migrations (`server/migrations/`) are the source of truth for the database schema.
 
@@ -119,21 +119,29 @@ real words carry a `position` (marks get `position: null`), matching the morphol
 Match on `tok.position === word_position`. The reader (`VerseText`), the export, and the form peek
 all go through it; anything that highlights or maps a word by position must too.
 
-## Lemma vs surface form
+## Lemma, form and whole word
 
-The corpus indexes words two ways and they are NOT interchangeable: the **lemma** (dictionary
-form, `lemma_arabic`) and the **surface form** (the word as written in the āyah, `form_arabic` /
-the reader's `Word.arabic`). One lemma covers several surface forms, e.g. lemma صُّلْب covers both
-صُّلْبِ (singular, 86:7) and أَصْلَٰبِ (plural, 4:23), which carry different senses.
+A word in an āyah has three texts and they are NOT interchangeable:
+
+- the **lemma**, its dictionary form (`lemma_arabic`): ٱسْم;
+- the **form**, also called the surface form: its stem as written, without prefixes and suffixes
+  (`word_occurrences.form_arabic`, the STEM segment; the reader's `Word.form`): سْمِ;
+- the **whole word** as it stands in the āyah (the reader's `Word.arabic`, all segments joined):
+  بِسْمِ.
+
+The form and the whole word differ for more than half the words of the Book (42,448 of 77,915),
+wherever there is a وَ, بِ, ٱل or an attached pronoun. One lemma covers several forms, e.g. lemma
+صُّلْب covers both صُّلْبِ (singular, 86:7) and أَصْلَٰبِ (plural, 4:23), which carry different senses.
 
 - The **evidence drawer** and the **indication editor's per-form list** enumerate **surface
   forms**, so each word as written is its own row.
-- Per-form **refinements** are keyed by the **surface form**. The reader's gloss and the word menu
-  match surface-first, then fall back to the lemma key (`indicationsForWord(lemma, root, surface)`;
-  `AyahBlock.glossFor` tries `w.arabic` then `w.lemma`).
-- The surface string in the editor comes from `word_occurrences.form_arabic` while the reader's
-  comes from `Word.arabic`; they usually match, and the lemma fallback covers the cases they
-  don't. Don't assume they're byte-identical.
+- Per-form **refinements** are keyed by the **form**. The reader's gloss and the word menu match
+  on `Word.form` first, then the whole word, then the lemma (`indicationsForWord(lemma, root,
+  surface)` is passed `Word.form`; `AyahBlock.glossFor` tries `w.form`, `w.arabic`, `w.lemma`).
+- Never look a form up by `Word.arabic`. It finds nothing for a word with a prefix, and the
+  lookup then falls back to the root's text without any error to show for it.
+- The indication editor marks the one row whose form was tapped (`focusForm`); the lemma only
+  finds the community's readings.
 
 ## Arabic needs vertical room
 
@@ -207,3 +215,19 @@ research surfaces (the board, trails, the mushaf), never in the plumbing.
 - **A screen does one job.** Home is a workbench: what you were reading and what you have in
   flight. Configuration lives in **Settings**, behind the gear in the top bar. If a card doesn't
   answer the screen's question, it belongs somewhere else.
+
+## The "how it works" clips
+
+Each feature has a short silent clip of the real screen in use: `app/public/clips/<id>.json`,
+listed in `app/src/lib/clips.ts`, drawn by `app/public/clips/player.html` inside a sandboxed frame
+(`app/src/components/ClipPlayer.tsx`). They play in place, over the screen: from the Guide's
+*Watch* row, from **▶ How it works** under a screen's heading, and from Home's "New here?" line.
+
+- A clip shows the tool listing and counting and a reader deciding. It never says what the text
+  means, and every word and number in it comes from the corpus.
+- When a screen's labels or steps change, its clip is now wrong. Remake it (the film's address is
+  in `docs/atlas.json` under `clips`; `node app/scripts/build-clip.mjs <id> <folder>` builds the
+  file) or take its entry out of `clips.ts`, which removes it from the Guide and the dialog;
+  then remove the id from the screen's `<HowItWorks>`.
+- A new screen gets `<p className="how-row"><HowItWorks clips={[…]} /></p>` under its subtitle
+  only once it has a clip.

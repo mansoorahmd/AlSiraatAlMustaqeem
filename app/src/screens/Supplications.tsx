@@ -12,6 +12,7 @@ import { VerseText } from "../components/VerseText";
 import { SPAN_WASH, plural } from "../components/research/places";
 import { offerSearchMode } from "../lib/searchHandoff";
 import type { Supplication, SupplicationOpening } from "../api/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const PAGE = 30;
 
@@ -53,6 +54,7 @@ export function Supplications() {
           found from the grammar of the words. This lists where the address is written; whether a place
           is a supplication is yours to say.
         </p>
+        <p className="how-row"><HowItWorks clips={["supplications"]} /></p>
       </header>
 
       {all.error && <p className="sp-error" role="alert">Couldn't load the supplications: {all.error.message}</p>}

@@ -158,7 +158,7 @@ export function ProposeReading({
             )}
 
             <AudiencePicker value={audience} onChange={setAudience} />
-            <p className="acct-hint">Nothing is visible to anyone until a reviewer approves it — and they may change who can see it.</p>
+            <p className="acct-hint">Once proposed, it shows to the people you chose here, marked <em>proposed</em>, until reviewers carry it. A reviewer may change who can see it.</p>
 
             {err && <p className="acct-error" role="alert">{err}</p>}
             <div className="propose-actions">

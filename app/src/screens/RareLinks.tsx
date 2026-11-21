@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { useAppDispatch } from "../state/store";
 import type { ExclusiveItem, ExclusiveKind } from "../api/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const PAGE = 100;
 
@@ -77,6 +78,7 @@ export function RareLinks() {
           Roots, words and phrases that only a few āyāt share. One found in only two āyāt ties exactly
           those two. Tap a place to read it with the shared words lit.
         </p>
+        <p className="how-row"><HowItWorks clips={["rare-links"]} /></p>
       </header>
 
       <div className="rl-controls">

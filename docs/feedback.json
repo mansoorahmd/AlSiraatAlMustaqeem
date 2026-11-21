@@ -210,6 +210,20 @@
       "section": "corpus",
       "text": "A word is one entry (180 became 173; كِتَٰب 237 and 4). Where a word is written both ة and ت, its pronoun-carrying words are shown apart and counted with neither (ٱمْرَأَت: ت 7, ة 4, with a pronoun 13). A rule from a spelling lists exactly the entry's places, tested for every spelling. Order by most places or by the alphabet.",
       "status": "done"
+    },
+    {
+      "ts": "2026-11-21T22:30:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "Attach the clips to the home page or wherever is appropriate for better user training. Go with the built-in player and the proposed placement, and fix the app faults found while making them.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T00:30:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "Thirty clips play in place from the Guide, from How it works on nineteen screens and panels, and from Home's New here? line; drawn by the app, silent, sandboxed. Fixed: per-form meanings now show for words with a prefix or suffix (a word carries its stem as form); the editor marks the one form tapped; the publishing wording in the Propose dialog, the Guide and DESIGN.md says a proposed reading shows to its audience at once; Dialogue's example root; 1 hop.",
+      "status": "done"
     }
   ]
 }

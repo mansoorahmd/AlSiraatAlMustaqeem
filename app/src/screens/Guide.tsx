@@ -5,6 +5,9 @@
 // features, so the locks it shows, and the "What your plan includes" table, are always what this
 // account actually has — never a copy that can drift from the Admin settings.
 //
+// A chapter's "Watch" row lists its clips (lib/clips.ts): short silent animations of the real
+// screen in use. They play in place, over the guide.
+//
 // Open from the ? in the top bar, the Home card, or ⌘K → "Guide". The last chapter you read is
 // remembered on this device only (a convenience; the guide works without it).
 
@@ -15,6 +18,7 @@ import { remote, type RoleLevel } from "../api/remote";
 import { useFeatureCatalog, type PlanFeature } from "../lib/features";
 import { PlanLock } from "../components/PlanLock";
 import { OPEN_ACCOUNT_EVENT } from "../components/CorpusAccessBanner";
+import { clipById, clipClock, clipsOfChapter, openClips } from "../lib/clips";
 
 const SEEN_KEY = "guide.chapter";
 const remembered = (): string | null => { try { return localStorage.getItem(SEEN_KEY); } catch { return null; } };
@@ -331,9 +335,12 @@ export function Guide() {
             <li><strong>Cases</strong> — open one from a word's menu (<K>⚖ Open a case</K> on its root,
               <K> ⚖ Case on</K> an āyah) or <K>＋ new</K> on Home for a phrase or theme. <em>Investigate</em> is the
               board: gather āyāt as evidence, link and group them, reach a conclusion, and export the case.</li>
-            <li><strong>Publish</strong> — <K>↑</K> sends a note or a reading to the community for review. It
-              needs the Pro plan <em>and</em> a role that may publish (Researcher by default). A moderator
-              reviews it; nobody approves their own work.</li>
+            <li><strong>Publish</strong> — in a word's Indications, <K>◈ Propose to community</K> offers your
+              reading of a root: say what it rests on, and choose who may see it. It shows to those people
+              at once, marked <em>proposed</em>, until reviewers carry it. <K>↑</K> beside an open question
+              on Home asks the community that question. Both need the Pro plan <em>and</em> a role that may
+              publish (Researcher by default). Moderators review; a moderator cannot approve their own
+              reading.</li>
             <li><strong>Community readings</strong> — the group's established readings appear (marked ◈) beside
               yours in a word's menu.</li>
             <li><strong>Where I stand apart</strong> — <em>Study</em>: forms where your reading and the group's
@@ -425,6 +432,7 @@ export function Guide() {
   const chapter = shown[idx]!;
   const open = (id: string) => { setCurrent(id); remember(id); window.scrollTo({ top: 0 }); };
   const lockedHere = (chapter.features ?? []).filter(locked);
+  const watch = clipsOfChapter(chapter.id);
 
   return (
     <div className="sheet home guide">
@@ -461,6 +469,23 @@ export function Guide() {
               <PlanLock feature={lockedHere[0]!} /> Some of this isn't in your plan yet — a maintainer can upgrade
               your account.
             </p>
+          )}
+          {watch.length > 0 && (
+            <section className="guide-watch" aria-label="Clips for this chapter">
+              <p className="guide-watch-title">Watch · {watch.length === 1 ? "a short clip" : "short clips"} of it in use, no sound</p>
+              <div className="guide-watch-list">
+                {watch.map((id) => {
+                  const c = clipById(id)!;
+                  return (
+                    <button key={id} type="button" className="ctl guide-watch-item" onClick={() => openClips(watch, id)}>
+                      <span className="how-ic" aria-hidden>▶</span>
+                      <span className="guide-watch-name">{c.title}</span>
+                      <span className="guide-watch-len">{clipClock(c.seconds)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           )}
           <div className="guide-body">{chapter.body()}</div>
 

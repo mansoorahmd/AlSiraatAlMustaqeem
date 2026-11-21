@@ -16,6 +16,7 @@ import { PlanLock } from "../components/PlanLock";
 import { RevisionTrail, revisionsMayHaveChanged } from "../components/research/RevisionTrail";
 import { RestsOnLine } from "../components/case/EvidenceCount";
 import { normalizeCase, restsOn, restsOnLine } from "../cases/ops";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join(" "); // nbsp: root letters must not wrap (ه د ي)
 const vsort = (k: string) => {
@@ -199,6 +200,7 @@ export function RootDetail({ rootBuckwalter, rootArabic, onBack, onOpenRoot }: P
           {rootBuckwalter}
           {detail.data ? ` · ${detail.data.total_occurrences} occurrences · ${detail.data.forms.length} forms` : ""}
         </p>
+        <p className="how-row"><HowItWorks clips={["roots", "versions"]} /></p>
       </header>
 
       {/* ---- 1. the Book's own use of the root ---- */}

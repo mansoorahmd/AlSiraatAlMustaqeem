@@ -27,6 +27,7 @@ import { Guide } from "./screens/Guide";
 import { useEffect } from "react";
 import { AppProvider, useAppDispatch, useAppState, type Tab } from "./state/store";
 import { CorpusAccessBanner } from "./components/CorpusAccessBanner";
+import { ClipHost } from "./components/ClipPlayer";
 
 function Screen({ tab }: { tab: Tab }) {
   if (tab === "home") return <Home />;
@@ -106,6 +107,7 @@ export default function App() {
         <ExpressionBar />
         <Toast />
         <PlanLockNotice />
+        <ClipHost />
       </div>
     </AppProvider>
   );

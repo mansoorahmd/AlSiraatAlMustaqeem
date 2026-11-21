@@ -190,17 +190,22 @@ export class QuranContent {
     const out = new Map<string, Row[]>();
     if (!verseKeys.length) return out;
     const ph = verseKeys.map(() => "?").join(", ");
-    // a word's Arabic is its segments joined in order
-    const segs = await this.db.query<{ verse_key: string; word_position: number; form_arabic: string | null }>(
-      `SELECT verse_key, word_position, form_arabic FROM word_segments
+    // a word's Arabic is its segments joined in order; its stem is the segment the morphology
+    // reads (سْمِ in بِسْمِ), the text word_occurrences.form_arabic carries
+    const segs = await this.db.query<{
+      verse_key: string; word_position: number; form_arabic: string | null; segment_type: string | null; lemma_arabic: string | null;
+    }>(
+      `SELECT verse_key, word_position, form_arabic, segment_type, lemma_arabic FROM word_segments
        WHERE verse_key IN (${ph}) ORDER BY verse_key, word_position, segment_number`,
       verseKeys,
     );
     const arabic = new Map<string, string>();
+    const stems = new Map<string, { form: string; lemma: string | null }[]>();
     for (const r of segs) {
       if (!r.form_arabic) continue;
       const k = `${r.verse_key}#${r.word_position}`;
       arabic.set(k, (arabic.get(k) ?? "") + r.form_arabic);
+      if (r.segment_type === "STEM") (stems.get(k) ?? stems.set(k, []).get(k)!).push({ form: r.form_arabic, lemma: r.lemma_arabic });
     }
     const rows = await this.db.query<Row>(
       `SELECT verse_key, position, translation_text, transliteration_text,
@@ -212,7 +217,10 @@ export class QuranContent {
     for (const r of rows) {
       const key = r.verse_key as string;
       const list = out.get(key) ?? out.set(key, []).get(key)!;
-      list.push(this.wordDict(r, arabic.get(`${key}#${r.position}`) ?? null));
+      // a word of two stems (إِنَّمَا) takes the one its own lemma names
+      const own = stems.get(`${key}#${r.position}`) ?? [];
+      const stem = own.find((x) => x.lemma === r.lemma_arabic) ?? own[0];
+      list.push(this.wordDict(r, arabic.get(`${key}#${r.position}`) ?? null, stem?.form ?? null));
     }
     return out;
   }
@@ -221,10 +229,11 @@ export class QuranContent {
     return (await this.wordsFor([verseKey])).get(verseKey) ?? [];
   }
 
-  private wordDict(r: Row, arabic: string | null): Row {
+  private wordDict(r: Row, arabic: string | null, form: string | null): Row {
     return {
       position: r.position,
       arabic,
+      form,
       gloss: r.translation_text,
       transliteration: r.transliteration_text,
       lemma: r.lemma_arabic,

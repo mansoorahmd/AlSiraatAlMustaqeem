@@ -4,7 +4,7 @@
 // (refinement) — so you can set the meaning for any form, not just the word you
 // tapped. A dictionaries panel sits alongside for lookup while you write.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
 import { archive, newId } from "../../persistence/db";
 import { useAsync } from "../../hooks/useAsync";
@@ -19,6 +19,7 @@ import { tokenizeVerse } from "./format";
 import { useFeature } from "../../lib/features";
 import { PlanLock } from "../PlanLock";
 import { RevisionTrail, revisionsMayHaveChanged } from "../research/RevisionTrail";
+import { HowItWorks } from "../ClipPlayer";
 
 /** the first occurrence of a form, for the click-to-peek */
 interface Occ { ref: string | null; text: string | null; pos: number | null }
@@ -75,8 +76,10 @@ const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters 
 
 interface Props {
   root: string;
-  /** the form the reader tapped, highlighted in the forms list */
+  /** the lemma of the word the reader tapped: finds the community's readings of it */
   focusLemma?: string | null;
+  /** the form the reader tapped (its stem as written): the one row marked "tapped" */
+  focusForm?: string | null;
   onClose: () => void;
   onChanged?: () => void;
 }
@@ -94,7 +97,7 @@ interface SurfaceForm {
   firstPos: number | null;
 }
 
-export function IndicationEditor({ root, focusLemma, onClose, onChanged }: Props) {
+export function IndicationEditor({ root, focusLemma, focusForm, onClose, onChanged }: Props) {
   // locked indications are read-only (lib/features.ts): everything shows, nothing edits
   const canEdit = useFeature("indications");
   const [version, setVersion] = useState(0);
@@ -121,7 +124,15 @@ export function IndicationEditor({ root, focusLemma, onClose, onChanged }: Props
     return [...seen.values()].sort((a, b) => b.count - a.count);
   }, [occs.data]);
 
-  // pass the tapped form, so the community's readings of THIS form come back too
+  // The row the reader tapped is the one written as they tapped it. Rows of one lemma differ
+  // (a singular and its plural), so the lemma marks a row only when the tapped form is not among
+  // the rows: opened from a case, or the two endpoints differing by a mark.
+  const tappedForm = focusForm && surfaceForms.some((f) => f.surface === focusForm) ? focusForm : null;
+  const isTapped = useCallback(
+    (f: SurfaceForm) => (tappedForm ? f.surface === tappedForm : !!focusLemma && (f.surface === focusLemma || f.lemma === focusLemma)),
+    [tappedForm, focusLemma]);
+
+  // pass the tapped word's lemma, so the community's readings of THIS form come back too
   const data = useAsync(
     () => archive.indications.forWord(focusLemma ?? null, root), [root, focusLemma, version]);
   const indications = data.data?.rootIndications ?? [];
@@ -166,6 +177,7 @@ export function IndicationEditor({ root, focusLemma, onClose, onChanged }: Props
             {rootInfo.data?.meaning_en && <span className="ie-core">{rootInfo.data.meaning_en}</span>}
           </div>
           <div className="ie-head-actions">
+            <HowItWorks clips={["indications", "publish"]} />
             <button
               className="ctl"
               title="Build an AI prompt that tests an indication against every form of this root"
@@ -228,7 +240,7 @@ export function IndicationEditor({ root, focusLemma, onClose, onChanged }: Props
                 key={selectedPeer.id}
                 reading={selectedPeer}
                 forms={surfaceForms}
-                focusLemma={focusLemma ?? null}
+                isTapped={isTapped}
               />
             ) : selected ? (
               <fieldset className="plan-fieldset" disabled={!canEdit}>
@@ -236,7 +248,7 @@ export function IndicationEditor({ root, focusLemma, onClose, onChanged }: Props
                 key={selected.id}
                 indication={selected}
                 forms={surfaceForms}
-                focusLemma={focusLemma ?? null}
+                isTapped={isTapped}
                 onChanged={bump}
               />
               </fieldset>
@@ -410,11 +422,11 @@ function CommunityChips({
  * this is someone else's work, shown so you can weigh it against your own.
  */
 function CommunityForms({
-  reading, forms, focusLemma,
+  reading, forms, isTapped,
 }: {
   reading: PeerIndication;
   forms: SurfaceForm[];
-  focusLemma: string | null;
+  isTapped: (f: SurfaceForm) => boolean;
 }) {
   const surfaces = useMemo(() => {
     const seen = new Set<string>();
@@ -422,9 +434,9 @@ function CommunityForms({
     for (const f of forms) {
       if (f.surface && !seen.has(f.surface)) { seen.add(f.surface); out.push(f); }
     }
-    out.sort((a, b) => (a.surface === focusLemma ? -1 : b.surface === focusLemma ? 1 : 0));
+    out.sort((a, b) => Number(isTapped(b)) - Number(isTapped(a)));
     return out;
-  }, [forms, focusLemma]);
+  }, [forms, isTapped]);
 
   // this reading's OWN per-form shades, as its author proposed them — keyed by surface form.
   const map: Record<string, { label: string; meaning: string }> = {};
@@ -451,10 +463,10 @@ function CommunityForms({
           const surface = f.surface;
           const r = map[surface];
           return (
-            <div key={surface} className={`ie-form-row community${surface === focusLemma ? " focused" : ""}${r ? " filled" : ""}`}>
+            <div key={surface} className={`ie-form-row community${isTapped(f) ? " focused" : ""}${r ? " filled" : ""}`}>
               <div className="ie-form-head">
                 <FormWord form={surface} occ={{ ref: f.firstRef, text: f.firstText, pos: f.firstPos }} />
-                {surface === focusLemma && <span className="ie-form-tag">tapped</span>}
+                {isTapped(f) && <span className="ie-form-tag">tapped</span>}
                 {!r && <span className="ie-form-todo">no community reading</span>}
               </div>
               {r && (
@@ -494,10 +506,10 @@ function IndicationChip({
 }
 
 function IndicationForms({
-  indication, forms, focusLemma, onChanged,
+  indication, forms, isTapped, onChanged,
 }: {
   indication: RootIndicationWithRefinement; forms: SurfaceForm[];
-  focusLemma: string | null; onChanged: () => void;
+  isTapped: (f: SurfaceForm) => boolean; onChanged: () => void;
 }) {
   // the indication's own text (the root-level meaning)
   const [label, setLabel] = useState(indication.label);
@@ -534,11 +546,10 @@ function IndicationForms({
       seen.add(f.surface);
       out.push(f);
     }
-    // the tapped form first (focusLemma may be the surface or the lemma)
-    out.sort((a, b) =>
-      (a.surface === focusLemma || a.lemma === focusLemma ? -1 : b.surface === focusLemma || b.lemma === focusLemma ? 1 : 0));
+    // the tapped form first
+    out.sort((a, b) => Number(isTapped(b)) - Number(isTapped(a)));
     return out;
-  }, [forms, focusLemma]);
+  }, [forms, isTapped]);
 
   // One-time migration (§ user chose "carry them onto each surface form"): copy any legacy
   // lemma-keyed refinement onto each surface form of that lemma, so nothing written before the
@@ -631,7 +642,7 @@ function IndicationForms({
             pos={f.pos}
             count={f.count}
             occ={{ ref: f.firstRef, text: f.firstText, pos: f.firstPos }}
-            focused={f.surface === focusLemma || f.lemma === focusLemma}
+            focused={isTapped(f)}
             refinement={refFor(f)}
             onChanged={() => { reloadRefs(); onChanged(); }}
           />

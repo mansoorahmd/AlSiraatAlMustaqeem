@@ -146,7 +146,7 @@ export function TrailStrip({ trailId }: { trailId: string }) {
           <button className="ctl" onClick={() => step(1)} title="Next occurrence">›</button>
         </span>
 
-        <span className="trail-hops">{trail.hops.length} hops</span>
+        <span className="trail-hops">{trail.hops.length} hop{trail.hops.length === 1 ? "" : "s"}</span>
         <span className="spacer" />
         {!isWordThread && (
           <button className="ctl" onClick={promote} title="Open a case with every visited ayah as evidence">

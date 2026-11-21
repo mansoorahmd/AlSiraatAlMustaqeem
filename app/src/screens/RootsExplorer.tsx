@@ -9,6 +9,7 @@ import { useAsync } from "../hooks/useAsync";
 import { useAppState, useAppDispatch } from "../state/store";
 import { RootDetail } from "./RootDetail";
 import { ArabicKeyboard } from "../components/ArabicKeyboard";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 const MAX_SHOWN = 200;
@@ -69,6 +70,7 @@ export function RootsExplorer() {
           Every trilateral and quadrilateral root in the Book — the rarest carry the most distinctive
           meaning. Choose one to open its page: its words, where they occur, and what the dictionaries say.
         </p>
+        <p className="how-row"><HowItWorks clips={["roots"]} /></p>
       </header>
 
       <div className="roots-toolbar">

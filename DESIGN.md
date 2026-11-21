@@ -68,6 +68,12 @@ Every jump leaves a visible trail. Three principles hold it together:
   search), one **activity bell** (proposals to review + open questions), the **account** button
   and **Settings** in the top bar, a **Guide** (in-app walkthrough that reads the live account
   and plan), and an **Admin** tab for maintainers.
+- **Clips** — thirty short silent animations, one per feature and a one-minute tour, each the
+  real screen in use on real places of the Book. They play in a dialog over the screen you are
+  on: from a Guide chapter's *Watch* row, from **▶ How it works** under a screen's heading, in
+  the reader's ☰ menu, the Links panel, the indication editor and the account panel, and from
+  Home's "New here?" line. They are open to everyone, whatever the plan. A clip shows a tool
+  finding and counting and a reader deciding; it never states a meaning.
 
 ## 4. Visual language
 
@@ -151,7 +157,8 @@ reading; to hold what they hold, you write it yourself.
 - **Single author.** One `author_id` per submission and per claim. No co-authoring.
 - **Size cap.** 1 MB per submission item; over that is rejected with "split this submission".
 - **Private by default.** Nothing is shared unless the reader publishes that item, and then only
-  to the audience it names, once a reviewer approves it.
+  to the audience it names. A proposed reading shows to that audience at once, marked
+  *proposed*, until reviewers carry it; a reviewer confirms or changes the audience.
 
 ### Claims and citation IDs
 

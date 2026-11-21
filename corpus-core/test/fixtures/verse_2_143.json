@@ -15,6 +15,7 @@
     {
       "position": 1,
       "arabic": "وَكَذَٰلِكَ",
+      "form": "ذَٰلِكَ",
       "gloss": "And thus",
       "transliteration": "wakadhālika",
       "lemma": "ذَٰلِك",
@@ -26,6 +27,7 @@
     {
       "position": 2,
       "arabic": "جَعَلْنَٰكُمْ",
+      "form": "جَعَلْ",
       "gloss": "We made you",
       "transliteration": "jaʿalnākum",
       "lemma": "جَعَلَ",
@@ -37,6 +39,7 @@
     {
       "position": 3,
       "arabic": "أُمَّةً",
+      "form": "أُمَّةً",
       "gloss": "a community",
       "transliteration": "ummatan",
       "lemma": "أُمَّة",
@@ -48,6 +51,7 @@
     {
       "position": 4,
       "arabic": "وَسَطًا",
+      "form": "وَسَطًا",
       "gloss": "(of the) middle way",
       "transliteration": "wasaṭan",
       "lemma": "وَسَط",
@@ -59,6 +63,7 @@
     {
       "position": 5,
       "arabic": "لِّتَكُونُوا۟",
+      "form": "تَكُونُ",
       "gloss": "so that you will be",
       "transliteration": "litakūnū",
       "lemma": "كَانَ",
@@ -70,6 +75,7 @@
     {
       "position": 6,
       "arabic": "شُهَدَآءَ",
+      "form": "شُهَدَآءَ",
       "gloss": "witnesses",
       "transliteration": "shuhadāa",
       "lemma": "شَهِيد",
@@ -81,6 +87,7 @@
     {
       "position": 7,
       "arabic": "عَلَى",
+      "form": "عَلَى",
       "gloss": "over",
       "transliteration": "ʿalā",
       "lemma": "عَلَىٰ",
@@ -92,6 +99,7 @@
     {
       "position": 8,
       "arabic": "ٱلنَّاسِ",
+      "form": "نَّاسِ",
       "gloss": "the mankind",
       "transliteration": "l-nāsi",
       "lemma": "نَّاس",
@@ -103,6 +111,7 @@
     {
       "position": 9,
       "arabic": "وَيَكُونَ",
+      "form": "يَكُونَ",
       "gloss": "and will be",
       "transliteration": "wayakūna",
       "lemma": "كَانَ",
@@ -114,6 +123,7 @@
     {
       "position": 10,
       "arabic": "ٱلرَّسُولُ",
+      "form": "رَّسُولُ",
       "gloss": "the Messenger",
       "transliteration": "l-rasūlu",
       "lemma": "رَسُول",
@@ -125,6 +135,7 @@
     {
       "position": 11,
       "arabic": "عَلَيْكُمْ",
+      "form": "عَلَيْ",
       "gloss": "on you",
       "transliteration": "ʿalaykum",
       "lemma": "عَلَىٰ",
@@ -136,6 +147,7 @@
     {
       "position": 12,
       "arabic": "شَهِيدًا",
+      "form": "شَهِيدًا",
       "gloss": "a witness",
       "transliteration": "shahīdan",
       "lemma": "شَهِيد",
@@ -147,6 +159,7 @@
     {
       "position": 13,
       "arabic": "وَمَا",
+      "form": "مَا",
       "gloss": "And not",
       "transliteration": "wamā",
       "lemma": "مَا",
@@ -158,6 +171,7 @@
     {
       "position": 14,
       "arabic": "جَعَلْنَا",
+      "form": "جَعَلْ",
       "gloss": "We made",
       "transliteration": "jaʿalnā",
       "lemma": "جَعَلَ",
@@ -169,6 +183,7 @@
     {
       "position": 15,
       "arabic": "ٱلْقِبْلَةَ",
+      "form": "قِبْلَةَ",
       "gloss": "the direction of prayer",
       "transliteration": "l-qib'lata",
       "lemma": "قِبْلَة",
@@ -180,6 +195,7 @@
     {
       "position": 16,
       "arabic": "ٱلَّتِى",
+      "form": "ٱلَّتِى",
       "gloss": "which",
       "transliteration": "allatī",
       "lemma": "ٱلَّذِى",
@@ -191,6 +207,7 @@
     {
       "position": 17,
       "arabic": "كُنتَ",
+      "form": "كُن",
       "gloss": "you were used to",
       "transliteration": "kunta",
       "lemma": "كَانَ",
@@ -202,6 +219,7 @@
     {
       "position": 18,
       "arabic": "عَلَيْهَآ",
+      "form": "عَلَيْ",
       "gloss": "[on it]",
       "transliteration": "ʿalayhā",
       "lemma": "عَلَىٰ",
@@ -213,6 +231,7 @@
     {
       "position": 19,
       "arabic": "إِلَّا",
+      "form": "إِلَّا",
       "gloss": "except",
       "transliteration": "illā",
       "lemma": "إِلَّا",
@@ -224,6 +243,7 @@
     {
       "position": 20,
       "arabic": "لِنَعْلَمَ",
+      "form": "نَعْلَمَ",
       "gloss": "that We make evident",
       "transliteration": "linaʿlama",
       "lemma": "عَلِمَ",
@@ -235,6 +255,7 @@
     {
       "position": 21,
       "arabic": "مَن",
+      "form": "مَن",
       "gloss": "(he) who",
       "transliteration": "man",
       "lemma": "مَن",
@@ -246,6 +267,7 @@
     {
       "position": 22,
       "arabic": "يَتَّبِعُ",
+      "form": "يَتَّبِعُ",
       "gloss": "follows",
       "transliteration": "yattabiʿu",
       "lemma": "ٱتَّبَعَ",
@@ -257,6 +279,7 @@
     {
       "position": 23,
       "arabic": "ٱلرَّسُولَ",
+      "form": "رَّسُولَ",
       "gloss": "the Messenger",
       "transliteration": "l-rasūla",
       "lemma": "رَسُول",
@@ -268,6 +291,7 @@
     {
       "position": 24,
       "arabic": "مِمَّن",
+      "form": "مِ",
       "gloss": "from (he) who",
       "transliteration": "mimman",
       "lemma": "مِن",
@@ -279,6 +303,7 @@
     {
       "position": 25,
       "arabic": "يَنقَلِبُ",
+      "form": "يَنقَلِبُ",
       "gloss": "turns back",
       "transliteration": "yanqalibu",
       "lemma": "ٱنقَلَبَ",
@@ -290,6 +315,7 @@
     {
       "position": 26,
       "arabic": "عَلَىٰ",
+      "form": "عَلَىٰ",
       "gloss": "on",
       "transliteration": "ʿalā",
       "lemma": "عَلَىٰ",
@@ -301,6 +327,7 @@
     {
       "position": 27,
       "arabic": "عَقِبَيْهِ",
+      "form": "عَقِبَيْ",
       "gloss": "his heels",
       "transliteration": "ʿaqibayhi",
       "lemma": "عَقِب",
@@ -312,6 +339,7 @@
     {
       "position": 28,
       "arabic": "وَإِن",
+      "form": "إِن",
       "gloss": "And indeed",
       "transliteration": "wa-in",
       "lemma": "إِن",
@@ -323,6 +351,7 @@
     {
       "position": 29,
       "arabic": "كَانَتْ",
+      "form": "كَانَتْ",
       "gloss": "it was",
       "transliteration": "kānat",
       "lemma": "كَانَ",
@@ -334,6 +363,7 @@
     {
       "position": 30,
       "arabic": "لَكَبِيرَةً",
+      "form": "كَبِيرَةً",
       "gloss": "certainly a great (test)",
       "transliteration": "lakabīratan",
       "lemma": "كَبِيرَة",
@@ -345,6 +375,7 @@
     {
       "position": 31,
       "arabic": "إِلَّا",
+      "form": "إِلَّا",
       "gloss": "except",
       "transliteration": "illā",
       "lemma": "إِلَّا",
@@ -356,6 +387,7 @@
     {
       "position": 32,
       "arabic": "عَلَى",
+      "form": "عَلَى",
       "gloss": "for",
       "transliteration": "ʿalā",
       "lemma": "عَلَىٰ",
@@ -367,6 +399,7 @@
     {
       "position": 33,
       "arabic": "ٱلَّذِينَ",
+      "form": "ٱلَّذِينَ",
       "gloss": "those whom",
       "transliteration": "alladhīna",
       "lemma": "ٱلَّذِى",
@@ -378,6 +411,7 @@
     {
       "position": 34,
       "arabic": "هَدَى",
+      "form": "هَدَى",
       "gloss": "guided",
       "transliteration": "hadā",
       "lemma": "هَدَى",
@@ -389,6 +423,7 @@
     {
       "position": 35,
       "arabic": "ٱللَّهُ",
+      "form": "ٱللَّهُ",
       "gloss": "(by) Allah",
       "transliteration": "l-lahu",
       "lemma": "ٱللَّه",
@@ -400,6 +435,7 @@
     {
       "position": 36,
       "arabic": "وَمَا",
+      "form": "مَا",
       "gloss": "And not",
       "transliteration": "wamā",
       "lemma": "مَا",
@@ -411,6 +447,7 @@
     {
       "position": 37,
       "arabic": "كَانَ",
+      "form": "كَانَ",
       "gloss": "will",
       "transliteration": "kāna",
       "lemma": "كَانَ",
@@ -422,6 +459,7 @@
     {
       "position": 38,
       "arabic": "ٱللَّهُ",
+      "form": "ٱللَّهُ",
       "gloss": "Allah",
       "transliteration": "l-lahu",
       "lemma": "ٱللَّه",
@@ -433,6 +471,7 @@
     {
       "position": 39,
       "arabic": "لِيُضِيعَ",
+      "form": "يُضِيعَ",
       "gloss": "let go waste",
       "transliteration": "liyuḍīʿa",
       "lemma": "أَضَاعُ",
@@ -444,6 +483,7 @@
     {
       "position": 40,
       "arabic": "إِيمَٰنَكُمْ",
+      "form": "إِيمَٰنَ",
       "gloss": "your faith",
       "transliteration": "īmānakum",
       "lemma": "إِيمَٰن",
@@ -455,6 +495,7 @@
     {
       "position": 41,
       "arabic": "إِنَّ",
+      "form": "إِنَّ",
       "gloss": "Indeed",
       "transliteration": "inna",
       "lemma": "إِنّ",
@@ -466,6 +507,7 @@
     {
       "position": 42,
       "arabic": "ٱللَّهَ",
+      "form": "ٱللَّهَ",
       "gloss": "Allah",
       "transliteration": "l-laha",
       "lemma": "ٱللَّه",
@@ -477,6 +519,7 @@
     {
       "position": 43,
       "arabic": "بِٱلنَّاسِ",
+      "form": "نَّاسِ",
       "gloss": "(is) to [the] mankind",
       "transliteration": "bil-nāsi",
       "lemma": "نَّاس",
@@ -488,6 +531,7 @@
     {
       "position": 44,
       "arabic": "لَرَءُوفٌ",
+      "form": "رَءُوفٌ",
       "gloss": "Full of Kindness",
       "transliteration": "laraūfun",
       "lemma": "رَءُوف",
@@ -499,6 +543,7 @@
     {
       "position": 45,
       "arabic": "رَّحِيمٌ",
+      "form": "رَّحِيمٌ",
       "gloss": "Most Merciful",
       "transliteration": "raḥīmun",
       "lemma": "رَّحِيم",
@@ -510,6 +555,7 @@
     {
       "position": 46,
       "arabic": null,
+      "form": null,
       "gloss": "(143)",
       "transliteration": null,
       "lemma": null,

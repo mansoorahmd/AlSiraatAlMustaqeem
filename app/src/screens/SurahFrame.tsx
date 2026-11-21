@@ -11,6 +11,7 @@ import { useAppDispatch, useAppState } from "../state/store";
 import { VerseText } from "../components/VerseText";
 import { SPAN_WASH, plural } from "../components/research/places";
 import type { FramePlace, FrameShare } from "../api/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const ENDS = [1, 2, 3, 5, 10];
 const spaced = (r: string) => r.split("").join(" "); // nbsp: root letters must not wrap (ه د ي)
@@ -88,6 +89,7 @@ export function SurahFrame() {
           The roots a sūrah's first āyāt share with its last: for each, where it stands at both ends, how
           close the match is, and how often the root occurs in the whole Book, the rarest first.
         </p>
+        <p className="how-row"><HowItWorks clips={["frame"]} /></p>
       </header>
 
       <div className="fr-controls">

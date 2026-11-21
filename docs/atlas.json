@@ -1,6 +1,6 @@
 {
   "$doc": "MQ Research Gate — architecture & monetization atlas. A structured map for AI chats: components, databases, the access model, endpoints, phase status, the decision log, a file map, a glossary. Human view: docs/atlas.html (kept in step with this file). Feedback log: docs/feedback.json. Entry point for working on the code: CLAUDE.md.",
-  "updated": "2026-11-20",
+  "updated": "2026-11-22",
   "branch": "main",
   "app": {
     "name": "MQ Research Gate",
@@ -638,6 +638,12 @@
       "summary": "2026-11-21: six tools from a lecture on what an interpreter needs, and the gaps left by the checking tools. A reference slip says what kind of work it cites, and a case shows one line counting its āyāt, the reader's observations and each kind of cited work. The root page shows the Book's use first, then the reader's meaning, then the dictionaries with author and date. Earlier versions: a replaced verdict, established meaning, root meaning or indication is kept with its date and the reader's reason (migration 0018, which also gives a mention a part and adds set-aside openers). Motif spread by sūrah and page; Supplications; Opening and close of a sūrah. Fixes: Check as a rule from Spellings, a root's page, a word's menu and grammar search; a character and a rule have an address; rare-link phrases list the same places as a rule (464 of 6,151 differed, now none); every verb of ن د و is a speech opener, a call where the text shows no speech, with No speech here and the reader's own opener roots; the two pronouns of one word are two places; spelling kinds are named and grammar endings kept apart; ة turned ت by an attached pronoun is no longer a spelling, so ٱمْرَأَتُ shows its seven places. Dialogue tags an opener in place. A jump into the reader from a Study screen, Search or a case leaves Back to …, and the screen left stays alive behind the reader. The top bar is two rows on a narrow screen. The MCP gained root_spread, find_supplications and surah_frame. Not yet committed or deployed when this was written."
     },
     {
+      "id": "clips",
+      "title": "How it works: a clip for every feature",
+      "status": "done",
+      "summary": "2026-11-22: thirty silent clips of the real screens in use, played in place from the Guide, from ▶ How it works on nineteen screens and panels, and from Home. Found while making them and fixed: a per-form meaning never showed in the reader or the word menu for a word with a prefix or suffix, because the reader looked it up by the whole word (بِسْمِ) while the editor saves it by the stem (سْمِ), which is more than half the words of the Book; a word now carries its stem as `form`. The indication editor marked every form of a lemma as tapped; it marks the one tapped. The Propose dialog and the Guide said nothing is visible until a reviewer approves, while a proposed reading shows to its audience at once, marked proposed; the wording now says what happens (DESIGN.md too). The Guide said ↑ sends a reading; a reading goes by ◈ Propose to community, and ↑ asks an open question. Dialogue's example root is ظنن, as the corpus has it. A trail of one hop reads 1 hop. The audience picker in the Propose dialog reads Who can see it."
+    },
+    {
       "id": "next",
       "title": "Billing provider",
       "status": "todo",
@@ -811,6 +817,21 @@
       "id": "a-spelling-row-is-its-rule",
       "decision": "A word is one entry in Spellings, and a rule started from one of its spellings lists exactly the places that entry counts.",
       "why": "The maintainer, 2026-11-21: كِتَٰب stood as two cards (with ٱل, without), and a rule from a card listed other places than the card (145 of 390 rows differed: the rule matched any word written with those letters, إِنَّ 2,145 for a row of 1). Inflections of one word that write the stem alike are now joined (180 entries became 173), and the rule's scope names the entry and the spelling."
+    },
+    {
+      "id": "clips-drawn-in-the-app",
+      "decision": "The clips are drawn by the app from the films' own code, silently, in a sandboxed frame; they are not video files.",
+      "why": "The maintainer chose this on 2026-11-22 over exporting thirty MP4s by hand (about 100 MB, hosted apart from the repo, re-exported at every change). The code is about 1.2 MB of text, lives in git, stays sharp at any size, and is remade with one command. The frame may run scripts and nothing else, so thirty files of generated code never share the page that holds the session."
+    },
+    {
+      "id": "clips-play-in-place",
+      "decision": "A clip opens in a dialog over the screen it explains and closes back to it; nothing navigates. Home carries one line for the tour and no more.",
+      "why": "Always a way back: watching must not cost the reader their place. Home is a workbench, so the clips live in the Guide and beside each tool, and Home only points to them until dismissed."
+    },
+    {
+      "id": "a-word-carries-its-form",
+      "decision": "A word the reader gets carries `form` (its stem as written) beside `arabic` (the whole word), and anything keyed by a form is looked up with `form`.",
+      "why": "Per-form meanings are saved by word_occurrences.form_arabic, the stem. The reader looked them up by the whole word and fell back to the lemma, so for 42,448 of 77,915 words the lookup missed and the root's text showed in its place, with no error. CLAUDE.md had said the two texts usually match."
     }
   ],
   "fileMap": [
@@ -1049,6 +1070,22 @@
     {
       "path": "app/src/App.tsx (Screens)",
       "purpose": "the showing screen and, behind the reader, the screen a jump was made from, kept alive for the way back"
+    },
+    {
+      "path": "app/src/lib/clips.ts",
+      "purpose": "the clips: id, title, length, Guide chapter; openClips() plays them in place"
+    },
+    {
+      "path": "app/src/components/ClipPlayer.tsx",
+      "purpose": "ClipHost (the dialog, mounted once), ClipPlayer (the frame, the clock, the controls), HowItWorks (the button under a screen's heading)"
+    },
+    {
+      "path": "app/public/clips/player.html, <id>.json",
+      "purpose": "the stage a clip is drawn on, in a sandboxed frame, and one file of scene code per clip"
+    },
+    {
+      "path": "app/scripts/build-clip.mjs",
+      "purpose": "builds a clip's file from a saved copy of its film"
     }
   ],
   "glossary": {
@@ -1075,7 +1112,9 @@
     "speech opener": "A word that introduces speech (قال، قالوا، قل، نادى). The corpus finds them; who speaks is the reader's speaker tag.",
     "earlier version": "A text the reader replaced (a verdict, an established meaning, a root meaning, an indication), kept with its date and, if they say, why they changed it.",
     "rests on": "The count of what stands behind a case: āyāt for and against, the reader's observations, and cited works by kind (dictionary, tafsīr, narration, outside story).",
-    "part (of a mention)": "Which pronoun of a word a mention points at: 0 is the word itself, 1, 2 … the pronouns in the corpus's order."
+    "part (of a mention)": "Which pronoun of a word a mention points at: 0 is the word itself, 1, 2 … the pronouns in the corpus's order.",
+    "form": "A word's stem as written, without prefixes and suffixes (سْمِ in بِسْمِ): word_occurrences.form_arabic, the reader's Word.form. Per-form meanings and the evidence drawer's rows are keyed by it. Not the whole word (Word.arabic) and not the lemma.",
+    "clip": "A short silent animation of one feature in use, drawn in the app from its film's code."
   },
   "notice": "After migration 0013 the read-assist tools are free to any signed-in account, while the reader's own study (notes, indications, my meanings, motifs) and research & publication (cases, publish, community, divergences, the AI assistant) default to pro. Moderators and maintainers pass every plan gate, so staff never see those locks; grant plans to everyone else in Admin → People, or relax a rule in Admin → What each plan may use.",
   "openQuestions": [
@@ -1096,5 +1135,223 @@
     "email": "SMTP (nodemailer, src/mailer.ts): password reset (app: Account → Email me a reset link → the server's /reset-password page) and magic links. console transport prints them.",
     "backups": "deploy/backup.sh — nightly pg_dump, 14 days; copy off the machine.",
     "appBuild": "The hosted web app is built by docker compose with the right address. The desktop app and a local `npm start` learn it at build time: VITE_REMOTE_URL=https://<domain>."
+  },
+  "clips": {
+    "what": "Thirty short silent animations of the real screens in use, one per feature and a one-minute tour. Each shows a tool finding and counting and a reader deciding; none states a meaning; every word and number in them comes from the corpus.",
+    "inTheApp": "app/public/clips/<id>.json (the scenes' code and styles, about 1.2 MB in all, fetched one at a time), listed in app/src/lib/clips.ts, drawn by app/public/clips/player.html in a frame sandboxed to scripts only (no session, no storage), with the clock and controls in app/src/components/ClipPlayer.tsx. They play in a dialog over the screen: from a Guide chapter's Watch row, from ▶ How it works under a screen's heading, in the reader's ☰ menu, the Links panel, the indication editor and the account panel, and from Home's New here? line. Open to everyone; no plan feature.",
+    "films": "Each clip was made as a Motion film on claude.ai (private to the maintainer's account). To remake one: change the film, save its store to a folder, and run node app/scripts/build-clip.mjs <id> <folder>. A film can also be exported from its page as an MP4 with its score; the app does not use those.",
+    "notInTheApp": "Sound. The films carry a wordless score; the in-app player is silent.",
+    "list": [
+      {
+        "id": "overview",
+        "title": "MQ Research Gate in one minute",
+        "seconds": 60,
+        "guideChapter": "welcome",
+        "film": "https://claude.ai/artifact/6takqizTFhXQ2acFTczL1Z"
+      },
+      {
+        "id": "reading",
+        "title": "Reading",
+        "seconds": 36,
+        "guideChapter": "read",
+        "film": "https://claude.ai/artifact/F5KK73kLZGd6n3E92ae1h5"
+      },
+      {
+        "id": "word",
+        "title": "A word's menu",
+        "seconds": 35,
+        "guideChapter": "word",
+        "film": "https://claude.ai/artifact/6PqbYMAZ1A2QpQWnyqUmWK"
+      },
+      {
+        "id": "roots",
+        "title": "A root's page",
+        "seconds": 40,
+        "guideChapter": "word",
+        "film": "https://claude.ai/artifact/5k1F6BGgRGnvqZJiDk4DB3"
+      },
+      {
+        "id": "trails",
+        "title": "Following a thread",
+        "seconds": 40,
+        "guideChapter": "trails",
+        "film": "https://claude.ai/artifact/THKMoqNzvHsnG8HynnYmSt"
+      },
+      {
+        "id": "search",
+        "title": "Search and jump",
+        "seconds": 40,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/GTMq5yv3LTtvUPC7i3rTnx"
+      },
+      {
+        "id": "grammar",
+        "title": "Search by grammar",
+        "seconds": 36.25,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/2adVdoGwE92jsVppS919ec"
+      },
+      {
+        "id": "links",
+        "title": "Links",
+        "seconds": 35,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/26Sauu4gnsrkppzhKM5qB1"
+      },
+      {
+        "id": "saving-links",
+        "title": "Saving a link",
+        "seconds": 38,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Ep4dvvZMUDfa3tr5NPcmSU"
+      },
+      {
+        "id": "rare-links",
+        "title": "Rare links",
+        "seconds": 35.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Btp8uBE67k2y6AZ58z3UMu"
+      },
+      {
+        "id": "spellings",
+        "title": "Spellings",
+        "seconds": 38,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Rs9XWd8L4sBNUrKiokawu3"
+      },
+      {
+        "id": "supplications",
+        "title": "Supplications",
+        "seconds": 36,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/HGJmCR2EkNycy1y7C6RziA"
+      },
+      {
+        "id": "frame",
+        "title": "Opening and close",
+        "seconds": 36,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/YQCH4zNkt5MQTkBUnDFZVn"
+      },
+      {
+        "id": "way-back",
+        "title": "The way back",
+        "seconds": 27.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/637pGqh7jhauSbXeDeESix"
+      },
+      {
+        "id": "lens",
+        "title": "The āyah lens",
+        "seconds": 37.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/MWQFc6yxojEtWXMVgkF8gc"
+      },
+      {
+        "id": "compare",
+        "title": "Compare",
+        "seconds": 37.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/8g7wBPtHgzSWfwwm3VaJGy"
+      },
+      {
+        "id": "rule-checks",
+        "title": "Rule checks",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/N8Y9S1NjQDzubCitUuTBYG"
+      },
+      {
+        "id": "characters",
+        "title": "Characters",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/MGmXbMsDo3QJJQFt9Qw8J2"
+      },
+      {
+        "id": "pronouns",
+        "title": "Pronouns",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/CYt4pBjnqSV2hWVrEjk5Dn"
+      },
+      {
+        "id": "dialogue",
+        "title": "Dialogue",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/J9KqTxTnR8UA8CgERUZGpB"
+      },
+      {
+        "id": "tensions",
+        "title": "Tensions",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/BWGQg2N1qFRWKiUaErvMR5"
+      },
+      {
+        "id": "evidence",
+        "title": "What a reading rests on",
+        "seconds": 38.75,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/QJohurh9GDFRZYRPmg3KZf"
+      },
+      {
+        "id": "versions",
+        "title": "Earlier versions",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/URwU1xZ25SVxEWqpo8eaiR"
+      },
+      {
+        "id": "notes",
+        "title": "Notes and questions",
+        "seconds": 38.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/Wn9nZKXqLu9VJd3TwxT8TY"
+      },
+      {
+        "id": "indications",
+        "title": "Indications",
+        "seconds": 37.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/MfQtjWtJEbVJ1dsaS4b1no"
+      },
+      {
+        "id": "motifs",
+        "title": "Motifs",
+        "seconds": 37.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/XrWF31SDKbUpy8ZTp87eks"
+      },
+      {
+        "id": "vault",
+        "title": "The Vault",
+        "seconds": 40,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/WVQULA5bWmTJDHG3C5VwqR"
+      },
+      {
+        "id": "cases",
+        "title": "A case and its board",
+        "seconds": 38.75,
+        "guideChapter": "research",
+        "film": "https://claude.ai/artifact/GDjdAUYecCkTBCAHCHc3Ha"
+      },
+      {
+        "id": "publish",
+        "title": "Publishing and review",
+        "seconds": 37,
+        "guideChapter": "research",
+        "film": "https://claude.ai/artifact/DyWYfPSYPyXEWbLB6AdB9o"
+      },
+      {
+        "id": "assistant",
+        "title": "Your AI assistant",
+        "seconds": 37.5,
+        "guideChapter": "ai",
+        "film": "https://claude.ai/artifact/CPhDiPCQqMLqnEWrQASdhn"
+      }
+    ]
   }
 }

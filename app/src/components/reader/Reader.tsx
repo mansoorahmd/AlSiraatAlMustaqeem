@@ -17,6 +17,7 @@ import { IndicationEditor } from "./IndicationEditor";
 import { TrailStrip } from "./TrailStrip";
 import { buildFocusSpec, buildAyahFocus } from "./focus";
 import { FocusMap } from "./FocusMap";
+import { HowItWorks } from "../ClipPlayer";
 
 const SCRIPTS: { id: Script; label: string; fontClass: string }[] = [
   { id: "uthmani", label: "عثماني", fontClass: "script-uthmani" },
@@ -301,7 +302,7 @@ export function Reader({ chapters, onBackToIndex }: Props) {
   }, [glossData.data]);
 
   const [menu, setMenu] = useState<WordMenuTarget | null>(null);
-  const [indicationEdit, setIndicationEdit] = useState<{ root: string; lemma: string | null } | null>(null);
+  const [indicationEdit, setIndicationEdit] = useState<{ root: string; lemma: string | null; form: string | null } | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
@@ -512,6 +513,7 @@ export function Reader({ chapters, onBackToIndex }: Props) {
                   ))}
               </select>
             </label>
+            <HowItWorks clips={["reading", "word", "trails", "notes"]} />
           </div>
         )}
       </div>
@@ -706,7 +708,7 @@ export function Reader({ chapters, onBackToIndex }: Props) {
           formStatus={formStatus}
           onNotesChanged={bumpNotes}
           onIndicationsChanged={() => setIndicationTick((t) => t + 1)}
-          onEditIndications={(root, lemma) => setIndicationEdit({ root, lemma })}
+          onEditIndications={(root, lemma, form) => setIndicationEdit({ root, lemma, form })}
           onClose={() => setMenu(null)}
         />
       )}
@@ -717,6 +719,7 @@ export function Reader({ chapters, onBackToIndex }: Props) {
         <IndicationEditor
           root={indicationEdit.root}
           focusLemma={indicationEdit.lemma}
+          focusForm={indicationEdit.form}
           onClose={() => setIndicationEdit(null)}
           onChanged={() => setIndicationTick((t) => t + 1)}
         />

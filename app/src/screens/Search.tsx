@@ -15,6 +15,7 @@ import { phraseSpans } from "../lib/arabic";
 import { GrammarSearch } from "./GrammarSearch";
 import { WordingCheck } from "./WordingCheck";
 import { peekSearchMode, takeSearchMode, type SearchMode } from "../lib/searchHandoff";
+import { HowItWorks } from "../components/ClipPlayer";
 
 type Mode = SearchMode;
 /** the modes with a form of their own instead of the search box */
@@ -93,6 +94,7 @@ export function Search() {
           Find a verbatim phrase, discover āyāt related by their roots and structure, find
           āyāt built the same way, or check any wording against the Book.
         </p>
+        <p className="how-row"><HowItWorks clips={["search", "grammar"]} /></p>
       </header>
 
       {!ownForm(mode) && (

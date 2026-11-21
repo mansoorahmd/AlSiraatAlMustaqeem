@@ -89,7 +89,7 @@ export function ReadingRoom() {
                 </span>
                 {t.subject && <span className="case-root quran">{t.subject}</span>}
                 <span className="dots" />
-                <span className="case-meta">{t.hops.length} hops</span>
+                <span className="case-meta">{t.hops.length} hop{t.hops.length === 1 ? "" : "s"}</span>
                 <button
                   className="chip-x"
                   title="Delete this trail"

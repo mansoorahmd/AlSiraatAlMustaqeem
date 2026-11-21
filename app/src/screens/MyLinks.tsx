@@ -25,6 +25,7 @@ import { tokenizeVerse } from "../components/reader/format";
 import { DeleteButton, SAVED_KIND_OPTIONS } from "../components/reader/LinkForms";
 import type { Chapter } from "../api/types";
 import type { SavedLink, SavedLinkKind, SpeakerTag } from "../persistence/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 type View = "links" | "leads" | "tensions" | "groups" | "coverage" | "speakers";
 const VIEWS: { id: View; label: string }[] = [
@@ -773,6 +774,7 @@ export function MyLinks() {
           The links you have saved between places in the Book, the leads you mean to follow up, and who
           speaks where. Save new ones from an āyah's Links panel in the reader.
         </p>
+        <p className="how-row"><HowItWorks clips={["saving-links", "tensions"]} /></p>
       </header>
 
       {(links.error || proposed.error) && (

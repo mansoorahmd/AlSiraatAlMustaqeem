@@ -29,6 +29,7 @@ import type { AsyncState } from "../../hooks/useAsync";
 import type { LinksTab } from "../../state/store";
 import type { AyahPronouns, CommonLink, LinkKind, LinkMarker, LinkPlace, PronounInAyah, Word } from "../../api/types";
 import type { Character, LinkEnd, Mention, MentionStatus, SavedLink, SpeakerTag } from "../../persistence/types";
+import { HowItWorks } from "../ClipPlayer";
 
 const commonId = (c: CommonLink) => `common ${c.kind} ${c.text}`;
 
@@ -842,6 +843,7 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
 
   return (
     <div className="links-panel">
+      <p className="how-row lp-how"><HowItWorks clips={["links", "saving-links", "lens", "pronouns"]} /></p>
       <div className="lp-tabs" role="tablist" aria-label={`What to look at in ${verseKey}`}>
         {TABS.map((t) => (
           <button

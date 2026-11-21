@@ -13,6 +13,7 @@ import { cachedMe, refreshMe } from "../hooks/useMe";
 import { REGIONS, ageFrom } from "../lib/regions";
 import { useFeature } from "../lib/features";
 import { PlanLock } from "./PlanLock";
+import { HowItWorks } from "./ClipPlayer";
 
 type Status = "loading" | "offline" | "blocked" | "signed-out" | "signed-in";
 
@@ -82,6 +83,7 @@ function AiAssistantSection() {
         The MCP server lets an AI (Claude, etc.) read the Qur’an and propose research as you. Give
         it a token — it then reads exactly what your plan allows. Revoke a token to cut it off.
       </p>
+      <p className="how-row"><HowItWorks clips={["assistant"]} /></p>
       {err && <p className="acct-error" role="alert">{err}</p>}
 
       {live.length > 0 && (

@@ -274,11 +274,11 @@ export const AyahBlock = memo(function AyahBlock({
               const rootText = indicationRootText?.get(w.root);
               if (rootText !== undefined) {
                 // 1) this form's refinement of the root's primary indication. Refinements are
-                // keyed by SURFACE FORM (the word as written) so a plural differs from its
-                // singular; we try the surface key first, then the lemma key so refinements
-                // written before the switch still match. Each is also tried NFC-normalised,
-                // since Arabic can arrive composed or decomposed from different endpoints.
-                for (const key of [w.arabic, w.lemma]) {
+                // keyed by the FORM (the stem as written: سْمِ, not the whole word بِسْمِ and not
+                // the lemma ٱسْم), so a plural differs from its singular. The stem is tried
+                // first; the whole word and the lemma after it. Each is also tried
+                // NFC-normalised, since Arabic can arrive composed or decomposed.
+                for (const key of [w.form, w.arabic, w.lemma]) {
                   if (!key) continue;
                   const r =
                     indicationRefine?.get(`${w.root} ${key}`) ??

@@ -8,6 +8,7 @@ import { useAsync } from "../hooks/useAsync";
 import { archive, newId } from "../persistence/db";
 import { useAppDispatch } from "../state/store";
 import { MotifSpread } from "../components/research/MotifSpread";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 
@@ -54,6 +55,7 @@ export function Motifs() {
           Motifs — your own collections of roots that share a linguistic motif. Add roots to a motif
           from any root's page.
         </p>
+        <p className="how-row"><HowItWorks clips={["motifs"]} /></p>
       </header>
 
       <div className="motif-create">

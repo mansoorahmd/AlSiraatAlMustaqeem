@@ -19,6 +19,7 @@ import { basisLabel, SpeechForm } from "../components/reader/LinkForms";
 import { PlaceText, useGate, byPlace, verseNo, plural } from "../components/research/places";
 import type { SpeechOpener } from "../api/types";
 import type { SpeakerTag } from "../persistence/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const PAGE = 60;
 
@@ -199,7 +200,7 @@ function OpenerRoots({ roots, canEdit, onChange }: { roots: string[]; canEdit: b
   const [error, setError] = useState<string | null>(null);
   const add = () => {
     const r = parseRoot(text);
-    if (!r) { setError("A root is three or four Arabic letters, for example ظن."); return; }
+    if (!r) { setError("A root is three or four Arabic letters, for example ظنن."); return; }
     if (FIXED_ROOTS.includes(r) || roots.includes(r)) { setError("That root is already in the list."); return; }
     setError(null);
     setText("");
@@ -219,7 +220,7 @@ function OpenerRoots({ roots, canEdit, onChange }: { roots: string[]; canEdit: b
         ))}
       </ul>
       <span className="dlg-roots-add">
-        <input className="links-input" dir="rtl" lang="ar" aria-label="Add an opener root" placeholder="ظ ن" value={text}
+        <input className="links-input" dir="rtl" lang="ar" aria-label="Add an opener root" placeholder="ظ ن ن" value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); gate(canEdit, "speakers", add)(); } }} />
         <button className={`ctl ml-secondary${canEdit ? "" : " plan-locked"}`} onClick={gate(canEdit, "speakers", add)}>
@@ -306,6 +307,7 @@ export function Dialogue() {
           A sūrah as a script: every speech you tagged, in order, and the places where speech is introduced
           that you have not tagged yet.
         </p>
+        <p className="how-row"><HowItWorks clips={["dialogue"]} /></p>
       </header>
 
       <div className="ml-filters dlg-controls">

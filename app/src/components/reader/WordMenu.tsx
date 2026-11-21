@@ -38,7 +38,7 @@ interface Props {
   onNotesChanged?: () => void;
   onIndicationsChanged?: () => void;
   /** open the full Indication Editor (rendered at the reader level, not in this menu) */
-  onEditIndications?: (root: string, lemma: string | null) => void;
+  onEditIndications?: (root: string, lemma: string | null, form: string | null) => void;
   onClose: () => void;
 }
 
@@ -192,7 +192,8 @@ export function WordMenu({ target, formStatus, onNotesChanged, onIndicationsChan
   // refinement) + any rootless standalone indications. The active reading = this
   // form's refinement of the primary root indication, else that indication's own text.
   const [indicationVersion, setIndicationVersion] = useState(0);
-  const surface = target.word?.arabic ?? target.token ?? null;  // the word as written
+  // the form a shade is keyed by: the word's stem (سْمِ in بِسْمِ), as the editor's rows have it
+  const surface = target.word?.form ?? target.word?.arabic ?? target.token ?? null;
   const indications = useAsync(
     async () => ((lemma || root) ? archive.indications.forWord(lemma, root, surface) : null),
     [lemma, root, surface, indicationVersion],
@@ -450,7 +451,7 @@ export function WordMenu({ target, formStatus, onNotesChanged, onIndicationsChan
           <button
             className={`wm-act${indicationsOpen ? " active" : ""}`}
             title="Your own meaning(s) for this word's root — several indications, one primary, refined per form"
-            onClick={() => { if (root) { onEditIndications?.(root, lemma); onClose(); } else setIndicationsOpen((o) => !o); }}
+            onClick={() => { if (root) { onEditIndications?.(root, lemma, target.word?.form ?? null); onClose(); } else setIndicationsOpen((o) => !o); }}
           >✒ Indications{indicationCount ? ` (${indicationCount})` : ""}</button>
         )}
         <button

@@ -18,6 +18,7 @@ import { ShareButton } from "../components/ShareButton";
 import { useFeature, useFeatureCatalog, lockReason } from "../lib/features";
 import { announcePlanLock } from "../api/client";
 import { PlanLock } from "../components/PlanLock";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 const vsort = (k: string) => {
@@ -35,7 +36,8 @@ export function Home() {
   const chapter = useAsync(() => api.chapter(contSurah), [contSurah]);
   // "＋ new" — a case on a phrase or a theme, not anchored to a root or an āyah
   const [newCaseOpen, setNewCaseOpen] = useState(false);
-  // "New here?" — offers the walkthrough (screens/Guide.tsx) until it's dismissed on this device
+  // "New here?" — offers the walkthrough (screens/Guide.tsx) and the one-minute clip of the app
+  // in use, until it's dismissed on this device. Both stay in the Guide, under ? in the top bar.
   const [guideHidden, setGuideHidden] = useState(() => { try { return localStorage.getItem("guide.hidden") === "1"; } catch { return false; } });
   const hideGuide = () => { setGuideHidden(true); try { localStorage.setItem("guide.hidden", "1"); } catch { /* private window */ } };
   const canCases = useFeature("cases");
@@ -99,9 +101,10 @@ export function Home() {
         {!guideHidden && (
           <div className="guide-invite">
             <span><strong>New here?</strong> A short walkthrough shows you around — reading, following a root,
-              your own study, and what your plan includes.</span>
+              your own study, and what your plan includes. A one-minute clip shows the app in use.</span>
             <button className="ctl primary" onClick={() => dispatch({ type: "setTab", tab: "guide" })}>Open the guide</button>
-            <button className="ctl" title="Hide — the guide stays under ? in the top bar" onClick={hideGuide}>Not now</button>
+            <HowItWorks clips={["overview"]} label="Watch the tour" />
+            <button className="ctl" title="Hide — the guide and its clips stay under ? in the top bar" onClick={hideGuide}>Not now</button>
           </div>
         )}
 
@@ -256,7 +259,7 @@ export function Home() {
                   <button className="home-row" onClick={() => openTrail(t)}>
                     <span className="home-trail">➶</span>
                     <span className="home-row-main quran">{t.name || t.subject || "trail"}</span>
-                    <span className="home-row-meta">{t.hops.length} hops</span>
+                    <span className="home-row-meta">{t.hops.length} hop{t.hops.length === 1 ? "" : "s"}</span>
                   </button>
                 </li>
               ))}

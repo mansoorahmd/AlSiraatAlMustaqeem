@@ -25,6 +25,7 @@ import {
 } from "../components/research/places";
 import type { Occurrence, OccurrenceScope } from "../api/types";
 import type { RuleCheck, RuleMark, RuleMarkValue } from "../persistence/types";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const PAGE = 50;
 /** the most places one rule is checked against (the server marks at most 6000 at a time) */
@@ -593,6 +594,7 @@ export function RuleChecks() {
           State a rule, then check it against every place it applies to, one by one: it fits, it is an
           exception, or you are not sure yet. One exception is enough to rethink a rule.
         </p>
+        <p className="how-row"><HowItWorks clips={["rule-checks"]} /></p>
       </header>
 
       {rules.error && <p className="ml-error" role="alert">Couldn't load your rules: {rules.error.message}</p>}
