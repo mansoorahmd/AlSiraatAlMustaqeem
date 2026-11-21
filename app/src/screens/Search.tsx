@@ -89,12 +89,11 @@ export function Search() {
   return (
     <div className="sheet search-screen">
       <header className="home-head">
-        <h1>Search the Book</h1>
+        <h1>Search the Book<HowItWorks screen="search" of="Search" /></h1>
         <p className="subtitle">
           Find a verbatim phrase, discover āyāt related by their roots and structure, find
           āyāt built the same way, or check any wording against the Book.
         </p>
-        <p className="how-row"><HowItWorks clips={["search", "grammar"]} /></p>
       </header>
 
       {!ownForm(mode) && (

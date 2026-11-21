@@ -47,14 +47,13 @@ export function Supplications() {
   return (
     <div className="sheet sup">
       <header className="home-head">
-        <h1>Supplications</h1>
+        <h1>Supplications<HowItWorks screen="supplications" of="Supplications" /></h1>
         <p className="subtitle">
           Every place the Lord is addressed with <span className="sup-ar" dir="rtl">رَبَّنَا</span>,{" "}
           <span className="sup-ar" dir="rtl">رَبِّ</span> or <span className="sup-ar" dir="rtl">ٱللَّهُمَّ</span>,
           found from the grammar of the words. This lists where the address is written; whether a place
           is a supplication is yours to say.
         </p>
-        <p className="how-row"><HowItWorks clips={["supplications"]} /></p>
       </header>
 
       {all.error && <p className="sp-error" role="alert">Couldn't load the supplications: {all.error.message}</p>}

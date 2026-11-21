@@ -55,14 +55,13 @@ export function Compare() {
 
   return (
     <div className="sheet compare-screen">
-      <header className="home-head cmp-list-head">
-        <div>
-          <h1>Comparisons</h1>
-          <p className="subtitle">Named boards of āyāt and roots studied side by side.</p>
-          <p className="how-row"><HowItWorks clips={["compare"]} /></p>
-        </div>
-        <button className="ink-action" onClick={newComparison}>＋ New</button>
+      <header className="home-head">
+        <h1>Comparisons<HowItWorks screen="compare" of="Compare" /></h1>
+        <p className="subtitle">Named boards of āyāt and roots studied side by side.</p>
       </header>
+      <div className="screen-top">
+        <button className="ctl primary" onClick={newComparison}><span className="ml-ic" aria-hidden="true">＋</span>New</button>
+      </div>
 
       {sets.loading && <p className="loading">Opening your comparisons…</p>}
 

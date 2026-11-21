@@ -843,7 +843,6 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
 
   return (
     <div className="links-panel">
-      <p className="how-row lp-how"><HowItWorks clips={["links", "saving-links", "lens", "pronouns"]} /></p>
       <div className="lp-tabs" role="tablist" aria-label={`What to look at in ${verseKey}`}>
         {TABS.map((t) => (
           <button
@@ -857,6 +856,7 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
             {t.label}<span className="lp-tab-count">{t.count}</span>
           </button>
         ))}
+        <HowItWorks clips={["links", "saving-links", "lens", "pronouns"]} of="Links" />
       </div>
 
       {tab === "links" && (

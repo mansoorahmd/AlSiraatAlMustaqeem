@@ -666,12 +666,11 @@ export function Characters() {
   return (
     <div className="sheet ml-screen chr-screen">
       <header className="home-head">
-        <h1>Characters</h1>
+        <h1>Characters<HowItWorks screen="characters" of="Characters" /></h1>
         <p className="subtitle">
           Someone you name, and the places in the Book that point to them: names, titles, descriptions and
           pronouns. Places go in as potential; you establish the ones you are sure of.
         </p>
-        <p className="how-row"><HowItWorks clips={["characters", "pronouns"]} /></p>
       </header>
       {list.error && <p className="ml-error" role="alert">Couldn't load your characters: {list.error.message}</p>}
       {notFound && <p className="ml-hint">That character was not found.</p>}

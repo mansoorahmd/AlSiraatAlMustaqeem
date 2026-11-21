@@ -65,12 +65,11 @@ export function RootsExplorer() {
   return (
     <div className="sheet roots-explorer">
       <header className="home-head">
-        <h1>The Roots</h1>
+        <h1>The Roots<HowItWorks screen="roots" of="Roots" /></h1>
         <p className="subtitle">
           Every trilateral and quadrilateral root in the Book — the rarest carry the most distinctive
           meaning. Choose one to open its page: its words, where they occur, and what the dictionaries say.
         </p>
-        <p className="how-row"><HowItWorks clips={["roots"]} /></p>
       </header>
 
       <div className="roots-toolbar">

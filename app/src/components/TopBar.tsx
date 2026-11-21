@@ -9,6 +9,7 @@ import { SettingsSheet } from "./SettingsSheet";
 import { archive } from "../persistence/db";
 import type { PlanFeature } from "../lib/features";
 import { PlanLock } from "./PlanLock";
+import { HowItWorks } from "./ClipPlayer";
 
 // the rooms the reader inhabits — always visible
 const PRIMARY: { id: Tab; label: string }[] = [
@@ -133,8 +134,8 @@ export function TopBar() {
                 <div key={g.title} className="study-group" role="group" aria-label={g.title}>
                   <div className="study-group-title">{g.title}</div>
                   {g.items.map((s) => (
+                    <div key={s.id} className="study-row">
                     <button
-                      key={s.id}
                       className={`study-item${tab === s.id ? " active" : ""}`}
                       role="menuitem"
                       onClick={() => { dispatch({ type: "setTab", tab: s.id }); setStudyOpen(false); }}
@@ -150,6 +151,9 @@ export function TopBar() {
                       </span>
                       <span className="study-item-desc">{s.desc}</span>
                     </button>
+                    {/* how this tool works, as a short clip: it plays over whatever is showing */}
+                    <HowItWorks screen={s.id} of={s.label} onOpen={() => setStudyOpen(false)} />
+                    </div>
                   ))}
                 </div>
               ))}

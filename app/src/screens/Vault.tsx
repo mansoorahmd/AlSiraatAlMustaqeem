@@ -26,11 +26,12 @@ export function Vault() {
 
   return (
     <div className="sheet">
-      <h1>The Vault</h1>
-      <p className="subtitle">
-        Meanings you have established — your own lexicon, family by family.
-      </p>
-      <p className="how-row"><HowItWorks clips={["vault"]} /></p>
+      <header className="home-head">
+        <h1>The Vault<HowItWorks screen="vault" of="The Vault" /></h1>
+        <p className="subtitle">
+          Meanings you have established — your own lexicon, family by family.
+        </p>
+      </header>
       <div className="rule">✦</div>
 
       {cases.loading && <p className="loading">Turning the key…</p>}

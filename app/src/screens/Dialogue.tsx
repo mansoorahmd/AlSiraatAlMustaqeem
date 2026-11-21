@@ -302,12 +302,11 @@ export function Dialogue() {
   return (
     <div className="sheet ml-screen dlg-screen">
       <header className="home-head">
-        <h1>Dialogue</h1>
+        <h1>Dialogue<HowItWorks screen="dialogue" of="Dialogue" /></h1>
         <p className="subtitle">
           A sūrah as a script: every speech you tagged, in order, and the places where speech is introduced
           that you have not tagged yet.
         </p>
-        <p className="how-row"><HowItWorks clips={["dialogue"]} /></p>
       </header>
 
       <div className="ml-filters dlg-controls">

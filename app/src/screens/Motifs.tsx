@@ -50,12 +50,11 @@ export function Motifs() {
   return (
     <div className="sheet motifs-screen">
       <header className="home-head">
-        <h1 className="quran">بُيوت</h1>
+        <h1><span className="quran">بُيوت</span><HowItWorks screen="motifs" of="Motifs" /></h1>
         <p className="subtitle">
           Motifs — your own collections of roots that share a linguistic motif. Add roots to a motif
           from any root's page.
         </p>
-        <p className="how-row"><HowItWorks clips={["motifs"]} /></p>
       </header>
 
       <div className="motif-create">
@@ -66,7 +65,7 @@ export function Motifs() {
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") create(); }}
         />
-        <button className="ink-action" onClick={create} disabled={!newName.trim()}>＋ Create motif</button>
+        <button className="ctl primary" onClick={create} disabled={!newName.trim()}><span className="ml-ic" aria-hidden="true">＋</span>Create motif</button>
       </div>
 
       {motifs.loading && <p className="loading">Opening your motifs…</p>}

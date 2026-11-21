@@ -641,7 +641,7 @@
       "id": "clips",
       "title": "How it works: a clip for every feature",
       "status": "done",
-      "summary": "2026-11-22: thirty silent clips of the real screens in use, played in place from the Guide, from ▶ How it works on nineteen screens and panels, and from Home. Found while making them and fixed: a per-form meaning never showed in the reader or the word menu for a word with a prefix or suffix, because the reader looked it up by the whole word (بِسْمِ) while the editor saves it by the stem (سْمِ), which is more than half the words of the Book; a word now carries its stem as `form`. The indication editor marked every form of a lemma as tapped; it marks the one tapped. The Propose dialog and the Guide said nothing is visible until a reviewer approves, while a proposed reading shows to its audience at once, marked proposed; the wording now says what happens (DESIGN.md too). The Guide said ↑ sends a reading; a reading goes by ◈ Propose to community, and ↑ asks an open question. Dialogue's example root is ظنن, as the corpus has it. A trail of one hop reads 1 hop. The audience picker in the Propose dialog reads Who can see it."
+      "summary": "2026-11-22: thirty silent clips of the real screens in use, played in place from the Guide, from the help mark ? beside each screen's title and each Study menu entry, and from Home. (The mark replaced a labelled button under each heading on the day it shipped: the maintainer found that placement non-standard.) The tool screens now share one heading: Vault, Investigate and Compare are centred like the rest, their New and Create actions are the filled primary button at the left, and the space under a heading is the same on every screen. Found while making them and fixed: a per-form meaning never showed in the reader or the word menu for a word with a prefix or suffix, because the reader looked it up by the whole word (بِسْمِ) while the editor saves it by the stem (سْمِ), which is more than half the words of the Book; a word now carries its stem as `form`. The indication editor marked every form of a lemma as tapped; it marks the one tapped. The Propose dialog and the Guide said nothing is visible until a reviewer approves, while a proposed reading shows to its audience at once, marked proposed; the wording now says what happens (DESIGN.md too). The Guide said ↑ sends a reading; a reading goes by ◈ Propose to community, and ↑ asks an open question. Dialogue's example root is ظنن, as the corpus has it. A trail of one hop reads 1 hop. The audience picker in the Propose dialog reads Who can see it."
     },
     {
       "id": "next",
@@ -832,6 +832,11 @@
       "id": "a-word-carries-its-form",
       "decision": "A word the reader gets carries `form` (its stem as written) beside `arabic` (the whole word), and anything keyed by a form is looked up with `form`.",
       "why": "Per-form meanings are saved by word_occurrences.form_arabic, the stem. The reader looked them up by the whole word and fell back to the lemma, so for 42,448 of 77,915 words the lookup missed and the root's text showed in its place, with no error. CLAUDE.md had said the two texts usually match."
+    },
+    {
+      "id": "help-is-a-mark-beside-the-title",
+      "decision": "Help for a tool is a small ? at the end of its title and at the end of its entry in the Study menu, never a labelled button under the heading.",
+      "why": "The maintainer, 2026-11-22: a How it works button under each heading felt non-standard, and asked for a ? or info mark beside each menu entry. The mark is the same sign as the Guide's in the top bar, costs a heading nothing, and lets a reader see how a tool works before opening it."
     }
   ],
   "fileMap": [
@@ -1077,7 +1082,7 @@
     },
     {
       "path": "app/src/components/ClipPlayer.tsx",
-      "purpose": "ClipHost (the dialog, mounted once), ClipPlayer (the frame, the clock, the controls), HowItWorks (the button under a screen's heading)"
+      "purpose": "ClipHost (the dialog, mounted once), ClipPlayer (the frame, the clock, the controls), HowItWorks (the help mark beside a title or a menu entry)"
     },
     {
       "path": "app/public/clips/player.html, <id>.json",
@@ -1138,7 +1143,7 @@
   },
   "clips": {
     "what": "Thirty short silent animations of the real screens in use, one per feature and a one-minute tour. Each shows a tool finding and counting and a reader deciding; none states a meaning; every word and number in them comes from the corpus.",
-    "inTheApp": "app/public/clips/<id>.json (the scenes' code and styles, about 1.2 MB in all, fetched one at a time), listed in app/src/lib/clips.ts, drawn by app/public/clips/player.html in a frame sandboxed to scripts only (no session, no storage), with the clock and controls in app/src/components/ClipPlayer.tsx. They play in a dialog over the screen: from a Guide chapter's Watch row, from ▶ How it works under a screen's heading, in the reader's ☰ menu, the Links panel, the indication editor and the account panel, and from Home's New here? line. Open to everyone; no plan feature.",
+    "inTheApp": "app/public/clips/<id>.json (the scenes' code and styles, about 1.2 MB in all, fetched one at a time), listed in app/src/lib/clips.ts, drawn by app/public/clips/player.html in a frame sandboxed to scripts only (no session, no storage), with the clock and controls in app/src/components/ClipPlayer.tsx. They play in a dialog over the screen: from a Guide chapter's Watch row, from the help mark ? beside a screen's title and beside each entry of the Study menu (one list for both, SCREEN_CLIPS in lib/clips.ts), in the reader's ☰ menu, the Links panel, the indication editor and the account panel, and from Home's New here? line. Open to everyone; no plan feature.",
     "films": "Each clip was made as a Motion film on claude.ai (private to the maintainer's account). To remake one: change the film, save its store to a folder, and run node app/scripts/build-clip.mjs <id> <folder>. A film can also be exported from its page as an MP4 with its score; the app does not use those.",
     "notInTheApp": "Sound. The films carry a wordless score; the in-app player is silent.",
     "list": [

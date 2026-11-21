@@ -195,12 +195,11 @@ export function RootDetail({ rootBuckwalter, rootArabic, onBack, onOpenRoot }: P
       </div>
 
       <header className="root-detail-head">
-        <h1 className="root-detail-ar quran">{spaced(rootArabic)}</h1>
+        <h1 className="root-detail-ar"><span className="quran">{spaced(rootArabic)}</span><HowItWorks clips={["roots", "versions"]} of="A root's page" /></h1>
         <p className="subtitle">
           {rootBuckwalter}
           {detail.data ? ` · ${detail.data.total_occurrences} occurrences · ${detail.data.forms.length} forms` : ""}
         </p>
-        <p className="how-row"><HowItWorks clips={["roots", "versions"]} /></p>
       </header>
 
       {/* ---- 1. the Book's own use of the root ---- */}

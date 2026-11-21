@@ -6,6 +6,8 @@
 // A clip shows a tool listing and counting, and a reader deciding. It never says what the text
 // means.
 
+import type { Tab } from "../state/store";
+
 export interface Clip {
   id: string;
   title: string;
@@ -53,6 +55,29 @@ export type ClipId = (typeof CLIPS)[number]["id"];
 
 export const clipById = (id: string): Clip | undefined => CLIPS.find((c) => c.id === id);
 export const clipsOfChapter = (chapter: string): ClipId[] => CLIPS.filter((c) => c.chapter === chapter).map((c) => c.id);
+
+/**
+ * The clips that explain each screen. The help mark (?) beside a screen's title and beside its
+ * entry in the Study menu both read this, so the two always open the same clips.
+ */
+export const SCREEN_CLIPS: Partial<Record<Tab, ClipId[]>> = {
+  read: ["reading", "word", "trails", "notes"],
+  search: ["search", "grammar"],
+  investigate: ["cases", "evidence", "publish"],
+  roots: ["roots"],
+  links: ["rare-links"],
+  spellings: ["spellings"],
+  supplications: ["supplications"],
+  frame: ["frame"],
+  mylinks: ["saving-links", "tensions"],
+  rules: ["rule-checks"],
+  characters: ["characters", "pronouns"],
+  dialogue: ["dialogue"],
+  motifs: ["motifs"],
+  compare: ["compare"],
+  vault: ["vault"],
+  diverge: ["vault"],
+};
 
 /** 0:36 */
 export const clipClock = (seconds: number): string => {

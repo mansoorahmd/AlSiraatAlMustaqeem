@@ -769,12 +769,11 @@ export function MyLinks() {
   return (
     <div className="sheet ml-screen">
       <header className="home-head">
-        <h1>My links</h1>
+        <h1>My links<HowItWorks screen="mylinks" of="My links" /></h1>
         <p className="subtitle">
           The links you have saved between places in the Book, the leads you mean to follow up, and who
           speaks where. Save new ones from an āyah's Links panel in the reader.
         </p>
-        <p className="how-row"><HowItWorks clips={["saving-links", "tensions"]} /></p>
       </header>
 
       {(links.error || proposed.error) && (

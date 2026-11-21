@@ -631,7 +631,6 @@ a { color: var(--lapis); }
 .cmp-colloc { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.2rem; }
 
 /* ---- comparisons: saved-set list + timeline board ---- */
-.cmp-list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .cmp-set-list { display: flex; flex-direction: column; gap: 0.6rem; }
 .cmp-set-row {
   display: flex; align-items: center; gap: 0.8rem; cursor: pointer;
@@ -4062,12 +4061,30 @@ a { color: var(--lapis); }
 /* the button that opens a screen's clip: a secondary action outside a toolbar, so it has an edge */
 .ctl.how-btn { border-color: var(--paper-edge); background: var(--paper); color: var(--ink); }
 .how-ic { flex: none; width: 1.1rem; text-align: center; font-size: 0.75em; color: var(--lapis); }
-/* on a line of its own under a screen's heading. A subtitle leaves 1.5rem below itself for the
-   page; the button belongs with the heading, so it steps back up into that space. */
-.how-row { margin: 0; }
-.subtitle + .how-row { margin-top: -0.8rem; }
-.sheet > .how-row { margin-bottom: 1.2rem; }
-.acct-section .how-row, .lp-how { margin: 0.2rem 0 0.6rem; }
+/* The help mark: a small round "?" at the end of a title, a heading or a menu entry. It is
+   the same mark as the Guide's in the top bar, so it reads as help wherever it stands. It takes
+   its own font and size whatever the heading around it (an Arabic display title included). */
+.how-tip {
+  appearance: none; flex: none; display: inline-grid; place-items: center; vertical-align: middle;
+  width: 1.3rem; height: 1.3rem; padding: 0; margin-inline-start: 0.5rem;
+  border: 1px solid var(--paper-edge); border-radius: 999px; background: var(--paper); cursor: pointer;
+  font-family: var(--font-ui); font-size: 0.72rem; font-weight: 600; font-style: normal; line-height: 1;
+  letter-spacing: 0; color: var(--ink-faint);
+}
+.how-tip:hover, .how-tip:focus-visible { color: var(--lapis); border-color: var(--lapis); background: var(--paper); }
+/* at the end of a centred title it must not push the words off centre */
+.home-head h1 .how-tip, .root-detail-head h1 .how-tip { margin-inline-end: -1.8rem; }
+/* An Arabic title is a span inside the heading, so the heading itself stays left-to-right and
+   the mark ends it on the same side as on every other screen. The span takes the heading's size. */
+.sheet h1 .quran { font-size: inherit; }
+/* a screen's one primary action, at the left under its heading */
+.screen-top { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+/* a Study menu entry and its mark: the entry keeps the whole row, the mark sits over its end */
+.study-row { position: relative; }
+.study-row .study-item { padding-inline-end: 2.4rem; }
+.study-row .how-tip { position: absolute; inset-inline-end: 0.6rem; top: 50%; transform: translateY(-50%); margin: 0; }
+/* the Links panel: the mark ends the row of tabs */
+.lp-tabs .how-tip { align-self: center; margin-inline-start: 0.25rem; }
 .fab-panel .how-btn { align-self: stretch; }
 /* over any dialog it was opened from (the indication editor is one) */
 .clip-overlay { z-index: 120; }
@@ -4247,6 +4264,9 @@ a { color: var(--lapis); }
    group and speaker names as cards in one grid, and 114 sūrah cells in one grid for coverage.
    Anything that can hold Arabic keeps line-height ≥ 1.9 and no fixed height. */
 .ml-screen { display: flex; flex-direction: column; gap: 1rem; }
+/* the column's own gap already follows the heading: without this the space under it is 2.5rem
+   here and 1.5rem on every other screen */
+.ml-screen > .home-head, .ml-screen > .home-head .subtitle { margin-bottom: 0.5rem; }
 .ml-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); line-height: 1.9; }
 .ml-hint { margin: 0; font-size: var(--fs-small); color: var(--ink-soft); line-height: 1.9; }
 .ml-none { color: var(--ink-faint); font-style: italic; }
@@ -4647,8 +4667,8 @@ a { color: var(--lapis); }
 .chr-who-outside td { color: var(--ink-faint); font-style: italic; }
 
 /* -- the Links panel's tabs, characters and pronouns (reader/LinksPanel.tsx) -- */
-.lp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem; }
-@media (max-width: 520px) { .lp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 0.25rem; }
+@media (max-width: 520px) { .lp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; } }
 .ctl.lp-tab { border-color: var(--paper-edge); background: var(--paper); color: var(--ink-soft); min-width: 0; }
 .ctl.lp-tab.active { border-color: var(--ink-faint); color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold); }
 .lp-tab-count {

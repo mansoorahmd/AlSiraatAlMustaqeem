@@ -67,12 +67,11 @@ export function Spellings() {
   return (
     <div className="sheet sp">
       <header className="home-head">
-        <h1>Spellings</h1>
+        <h1>Spellings<HowItWorks screen="spellings" of="Spellings" /></h1>
         <p className="subtitle">
           Every word the Book writes in more than one way: the same word with a different written
           shape. Each spelling with how often it is used, and where.
         </p>
-        <p className="how-row"><HowItWorks clips={["spellings"]} /></p>
       </header>
 
       {error && <p className="sp-error" role="alert">Couldn't load the spellings: {error}</p>}

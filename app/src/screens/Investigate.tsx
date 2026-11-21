@@ -26,9 +26,10 @@ export function Investigate() {
 
   return (
     <div className="sheet">
-      <h1>The Case Archive</h1>
-      <p className="subtitle">Open investigations and closed verdicts, kept under seal.</p>
-      <p className="how-row"><HowItWorks clips={["cases", "evidence", "publish"]} /></p>
+      <header className="home-head">
+        <h1>The Case Archive<HowItWorks screen="investigate" of="Cases" /></h1>
+        <p className="subtitle">Open investigations and closed verdicts, kept under seal.</p>
+      </header>
       <div className="rule">🔏</div>
 
       {cases.loading && <p className="loading">Opening the drawer…</p>}

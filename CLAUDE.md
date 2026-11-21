@@ -196,6 +196,10 @@ Keep **symmetry and alignment** the default in every screen. This is a standing 
   and the actions **outside** that scroll (actions pinned with `position: sticky; bottom: 0` and
   an opaque background). The actions must always be reachable. See `.propose`.
 - **Icon-only buttons need `title` + `aria-label`**, and a visible hover state.
+- **One heading for a tool screen.** `<header className="home-head">`: a centred `<h1>` ending
+  in its help mark, then a `.subtitle`; under it the screen's one primary action at the left
+  (`.ctl.primary` with a `.ml-ic` icon slot). An Arabic title is a `.quran` span inside the
+  `<h1>`, never the `<h1>` itself, so the mark ends the title on the same side everywhere.
 - **Errors** appear in a tinted block near the top of the panel with `role="alert"`, not as a bare
   red sentence wherever the failure happened.
 
@@ -221,13 +225,17 @@ research surfaces (the board, trails, the mushaf), never in the plumbing.
 Each feature has a short silent clip of the real screen in use: `app/public/clips/<id>.json`,
 listed in `app/src/lib/clips.ts`, drawn by `app/public/clips/player.html` inside a sandboxed frame
 (`app/src/components/ClipPlayer.tsx`). They play in place, over the screen: from the Guide's
-*Watch* row, from **▶ How it works** under a screen's heading, and from Home's "New here?" line.
+*Watch* row, from the help mark **?** beside a screen's title and beside its entry in the Study
+menu, and from Home's "New here?" line.
 
 - A clip shows the tool listing and counting and a reader deciding. It never says what the text
   means, and every word and number in it comes from the corpus.
 - When a screen's labels or steps change, its clip is now wrong. Remake it (the film's address is
   in `docs/atlas.json` under `clips`; `node app/scripts/build-clip.mjs <id> <folder>` builds the
   file) or take its entry out of `clips.ts`, which removes it from the Guide and the dialog;
-  then remove the id from the screen's `<HowItWorks>`.
-- A new screen gets `<p className="how-row"><HowItWorks clips={[…]} /></p>` under its subtitle
-  only once it has a clip.
+  then remove the id from `SCREEN_CLIPS` in the same file.
+- A screen's clips are named once, in `SCREEN_CLIPS` (`clips.ts`). The help mark is
+  `<HowItWorks screen="…" of="…" />` at the end of the screen's `<h1>`, and the Study menu
+  shows the same mark for the same list. A screen with no clip shows no mark. Help is the **?**
+  beside the title: don't add a labelled button under a heading for it. A labelled entry
+  (`label="…"`) is only for a menu or a banner where every entry is words.

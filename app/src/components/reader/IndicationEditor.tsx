@@ -177,13 +177,13 @@ export function IndicationEditor({ root, focusLemma, focusForm, onClose, onChang
             {rootInfo.data?.meaning_en && <span className="ie-core">{rootInfo.data.meaning_en}</span>}
           </div>
           <div className="ie-head-actions">
-            <HowItWorks clips={["indications", "publish"]} />
             <button
               className="ctl"
               title="Build an AI prompt that tests an indication against every form of this root"
               onClick={() => setPromptOpen(true)}
             >⇱ Create prompt</button>
-            <button className="ie-close" onClick={onClose} title="Close">✕</button>
+            <HowItWorks clips={["indications", "publish"]} of="Indications" />
+            <button className="ie-close" onClick={onClose} title="Close" aria-label="Close">✕</button>
           </div>
         </header>
 

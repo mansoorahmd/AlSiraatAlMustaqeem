@@ -78,12 +78,11 @@ function AiAssistantSection() {
 
   return (
     <section className="acct-section">
-      <h3>Connect an AI assistant</h3>
+      <h3>Connect an AI assistant<HowItWorks clips={["assistant"]} of="Your AI assistant" /></h3>
       <p className="acct-hint">
         The MCP server lets an AI (Claude, etc.) read the Qur’an and propose research as you. Give
         it a token — it then reads exactly what your plan allows. Revoke a token to cut it off.
       </p>
-      <p className="how-row"><HowItWorks clips={["assistant"]} /></p>
       {err && <p className="acct-error" role="alert">{err}</p>}
 
       {live.length > 0 && (

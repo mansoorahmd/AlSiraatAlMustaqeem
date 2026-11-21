@@ -513,7 +513,7 @@ export function Reader({ chapters, onBackToIndex }: Props) {
                   ))}
               </select>
             </label>
-            <HowItWorks clips={["reading", "word", "trails", "notes"]} />
+            <HowItWorks screen="read" label="How it works" />
           </div>
         )}
       </div>

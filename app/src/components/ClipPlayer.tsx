@@ -1,6 +1,6 @@
 // The "how it works" clips, played in place.
 //
-//   <HowItWorks clips={[…]} />  a button for a screen's header: opens its clip(s) over the screen
+//   <HowItWorks screen="rules" of="Rule checks" />  the help mark (?) beside a title or a menu entry
 //   <ClipHost />                mounted once in App: the dialog those buttons (and the Guide) open
 //   <ClipPlayer />              the stage and its controls
 //
@@ -10,7 +10,8 @@
 // back to it, so watching never takes you away from your place.
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { clipById, clipClock, onOpenClips, openClips, type ClipId, type OpenClips } from "../lib/clips";
+import { SCREEN_CLIPS, clipById, clipClock, onOpenClips, openClips, type ClipId, type OpenClips } from "../lib/clips";
+import type { Tab } from "../state/store";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -216,14 +217,29 @@ export function ClipHost() {
 }
 
 /**
- * "▶ How it works" for a screen's header or a panel's head. One clip plays; several give a
- * short list to pick from, the first playing.
+ * The way into a clip. By default a help mark: a small round "?" that sits at the end of a page
+ * title, a section heading or a menu entry, the place people look for help on a thing. `of`
+ * names the thing, for the tooltip and for screen readers. With `label` it is a labelled button
+ * instead, for a menu or a banner where every entry is words.
+ *
+ * Pass `screen` to open that screen's clips (SCREEN_CLIPS), or `clips` for a panel's own. One
+ * clip plays; several give a short list to pick from, the first playing.
  */
-export function HowItWorks({ clips, label = "How it works" }: { clips: ClipId[]; label?: string }) {
+export function HowItWorks({ clips, screen, of, label, onOpen }: {
+  clips?: ClipId[]; screen?: Tab; of?: string; label?: string; onOpen?: () => void;
+}) {
+  const ids = clips ?? (screen ? SCREEN_CLIPS[screen] : undefined) ?? [];
+  if (!ids.length) return null;
+  const open = () => { openClips(ids); onOpen?.(); };
+  if (label) {
+    return (
+      <button type="button" className="ctl how-btn" onClick={open} title="Watch a short clip of this in use (no sound)">
+        <span className="how-ic" aria-hidden>▶</span>{label}
+      </button>
+    );
+  }
+  const what = of ? `How it works: ${of}` : "How it works";
   return (
-    <button type="button" className="ctl how-btn" onClick={() => openClips(clips)}
-      title="Watch a short clip of this in use (no sound)">
-      <span className="how-ic" aria-hidden>▶</span>{label}
-    </button>
+    <button type="button" className="how-tip" onClick={open} title={`${what} (a short clip, no sound)`} aria-label={what}>?</button>
   );
 }

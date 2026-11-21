@@ -224,6 +224,20 @@
       "section": "reader",
       "text": "Thirty clips play in place from the Guide, from How it works on nineteen screens and panels, and from Home's New here? line; drawn by the app, silent, sandboxed. Fixed: per-form meanings now show for words with a prefix or suffix (a word carries its stem as form); the editor marks the one form tapped; the publishing wording in the Propose dialog, the Guide and DESIGN.md says a proposed reading shows to its audience at once; Dialogue's example root; 1 hop.",
       "status": "done"
+    },
+    {
+      "ts": "2026-11-22T00:50:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "The guide should also pop up from the menu, a ? or info mark beside each entry; a button below the heading feels non-standard. Fix any design inconsistencies of this kind.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T01:10:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "A ? ends each Study menu entry and each screen's title and opens that tool's clips in place; the buttons under the headings are gone. Vault, Investigate and Compare take the same centred heading as the other tools, New and Create motif are the filled primary button, the Arabic titles keep the mark on the same side, and the space under a heading is now equal on every screen. Left as they are: page titles that differ from their menu names (The Roots, Comparisons, The Vault, The Case Archive), because the clips show those titles; and Where I stand apart, which follows Home's layout.",
+      "status": "done"
     }
   ]
 }

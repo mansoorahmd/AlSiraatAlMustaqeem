@@ -589,12 +589,11 @@ export function RuleChecks() {
   return (
     <div className="sheet ml-screen rc-screen">
       <header className="home-head">
-        <h1>Rule checks</h1>
+        <h1>Rule checks<HowItWorks screen="rules" of="Rule checks" /></h1>
         <p className="subtitle">
           State a rule, then check it against every place it applies to, one by one: it fits, it is an
           exception, or you are not sure yet. One exception is enough to rethink a rule.
         </p>
-        <p className="how-row"><HowItWorks clips={["rule-checks"]} /></p>
       </header>
 
       {rules.error && <p className="ml-error" role="alert">Couldn't load your rules: {rules.error.message}</p>}

@@ -73,12 +73,11 @@ export function RareLinks() {
   return (
     <div className="sheet rare-links">
       <header className="home-head">
-        <h1>Rare links</h1>
+        <h1>Rare links<HowItWorks screen="links" of="Rare links" /></h1>
         <p className="subtitle">
           Roots, words and phrases that only a few āyāt share. One found in only two āyāt ties exactly
           those two. Tap a place to read it with the shared words lit.
         </p>
-        <p className="how-row"><HowItWorks clips={["rare-links"]} /></p>
       </header>
 
       <div className="rl-controls">

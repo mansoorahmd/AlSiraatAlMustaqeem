@@ -84,12 +84,11 @@ export function SurahFrame() {
   return (
     <div className="sheet fr">
       <header className="home-head">
-        <h1>Opening and close</h1>
+        <h1>Opening and close<HowItWorks screen="frame" of="Opening and close" /></h1>
         <p className="subtitle">
           The roots a sūrah's first āyāt share with its last: for each, where it stands at both ends, how
           close the match is, and how often the root occurs in the whole Book, the rarest first.
         </p>
-        <p className="how-row"><HowItWorks clips={["frame"]} /></p>
       </header>
 
       <div className="fr-controls">
