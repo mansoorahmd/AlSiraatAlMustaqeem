@@ -1,6 +1,6 @@
 {
   "$doc": "MQ Research Gate — architecture & monetization atlas. A structured map for AI chats: components, databases, the access model, endpoints, phase status, the decision log, a file map, a glossary. Human view: docs/atlas.html (kept in step with this file). Feedback log: docs/feedback.json. Entry point for working on the code: CLAUDE.md.",
-  "updated": "2026-11-22",
+  "updated": "2026-11-29",
   "branch": "main",
   "app": {
     "name": "MQ Research Gate",
@@ -623,19 +623,19 @@
       "id": "links-tools",
       "title": "Reading the Book through its own links",
       "status": "done",
-      "summary": "2026-11-20: a labelled Links button on every āyah opens what it shares with the rest of the Book, rarest first (corpus-core/src/links.ts), and starts the āyah lens; Rare links lists every marker that exactly 2–5 āyāt share; Search by grammar finds āyāt built the same way (corpus-core/src/constructions.ts). The reader saves links, leads and speaker tags (migration 0016) and sees them in My links with a coverage map of the 114 sūrahs. Each meaning and verdict in a case shows how many separate āyāt it rests on. The MCP gained find_links, list_rare_links, find_construction, my_links, propose_link, propose_speaker. Search is a top-level tab; the Study menu and the palette name every screen. Not yet committed or deployed when this was written."
+      "summary": "2026-11-20: a labelled Links button on every āyah opens what it shares with the rest of the Book, rarest first (corpus-core/src/links.ts), and starts the āyah lens; Rare links lists every marker that exactly 2–5 āyāt share; Search by grammar finds āyāt built the same way (corpus-core/src/constructions.ts). The reader saves links, leads and speaker tags (migration 0016) and sees them in My links with a coverage map of the 114 sūrahs. Each meaning and verdict in a case shows how many separate āyāt it rests on. The MCP gained find_links, list_rare_links, find_construction, my_links, propose_link, propose_speaker. Search is a top-level tab; the Study menu and the palette name every screen."
     },
     {
       "id": "checking-tools",
       "title": "Checking a reading against the whole Book",
       "status": "done",
-      "summary": "2026-11-20: eleven tools that list every place and record what the reader decides. Rule checks (a rule, what would prove it wrong, every place it covers marked fits, exception or unsure). Characters (names, titles and pronouns filed at places, potential until established). The āyah's Links panel became four tabs: Links, Speakers, Characters, Pronouns. Dialogue shows a sūrah as a script and lists speech openers not yet tagged; a speaker tag also records who else hears and whether the text states the speaker. A link can be a tension, open until settled. A case card counts for or against the reading, and a case says what would prove it wrong. From the corpus: every occurrence of a marker, shape or pattern; Spellings (229 words written more than one way); two āyāt word against word; a wording check for any Arabic text; grammar search by participle, verbal noun, verb form, attached pronoun, noun number and gender. Migration 0017. The MCP gained list_occurrences, list_spellings, find_speech_openers, find_pronouns, check_wording, compare_ayat, my_rule_checks, suggest_rule_marks, my_characters, propose_mentions. The Study menu is two columns: In the Book, Your study. A refresh keeps the reading place (#/read/19:47). Not yet committed or deployed when this was written."
+      "summary": "2026-11-20: eleven tools that list every place and record what the reader decides. Rule checks (a rule, what would prove it wrong, every place it covers marked fits, exception or unsure). Characters (names, titles and pronouns filed at places, potential until established). The āyah's Links panel became four tabs: Links, Speakers, Characters, Pronouns. Dialogue shows a sūrah as a script and lists speech openers not yet tagged; a speaker tag also records who else hears and whether the text states the speaker. A link can be a tension, open until settled. A case card counts for or against the reading, and a case says what would prove it wrong. From the corpus: every occurrence of a marker, shape or pattern; Spellings (229 words written more than one way); two āyāt word against word; a wording check for any Arabic text; grammar search by participle, verbal noun, verb form, attached pronoun, noun number and gender. Migration 0017. The MCP gained list_occurrences, list_spellings, find_speech_openers, find_pronouns, check_wording, compare_ayat, my_rule_checks, suggest_rule_marks, my_characters, propose_mentions. The Study menu is two columns: In the Book, Your study. A refresh keeps the reading place (#/read/19:47)."
     },
     {
       "id": "rests-on",
       "title": "What a reading rests on, and the gaps of the checking tools",
       "status": "done",
-      "summary": "2026-11-21: six tools from a lecture on what an interpreter needs, and the gaps left by the checking tools. A reference slip says what kind of work it cites, and a case shows one line counting its āyāt, the reader's observations and each kind of cited work. The root page shows the Book's use first, then the reader's meaning, then the dictionaries with author and date. Earlier versions: a replaced verdict, established meaning, root meaning or indication is kept with its date and the reader's reason (migration 0018, which also gives a mention a part and adds set-aside openers). Motif spread by sūrah and page; Supplications; Opening and close of a sūrah. Fixes: Check as a rule from Spellings, a root's page, a word's menu and grammar search; a character and a rule have an address; rare-link phrases list the same places as a rule (464 of 6,151 differed, now none); every verb of ن د و is a speech opener, a call where the text shows no speech, with No speech here and the reader's own opener roots; the two pronouns of one word are two places; spelling kinds are named and grammar endings kept apart; ة turned ت by an attached pronoun is no longer a spelling, so ٱمْرَأَتُ shows its seven places. Dialogue tags an opener in place. A jump into the reader from a Study screen, Search or a case leaves Back to …, and the screen left stays alive behind the reader. The top bar is two rows on a narrow screen. The MCP gained root_spread, find_supplications and surah_frame. Not yet committed or deployed when this was written."
+      "summary": "2026-11-21: six tools from a lecture on what an interpreter needs, and the gaps left by the checking tools. A reference slip says what kind of work it cites, and a case shows one line counting its āyāt, the reader's observations and each kind of cited work. The root page shows the Book's use first, then the reader's meaning, then the dictionaries with author and date. Earlier versions: a replaced verdict, established meaning, root meaning or indication is kept with its date and the reader's reason (migration 0018, which also gives a mention a part and adds set-aside openers). Motif spread by sūrah and page; Supplications; Opening and close of a sūrah. Fixes: Check as a rule from Spellings, a root's page, a word's menu and grammar search; a character and a rule have an address; rare-link phrases list the same places as a rule (464 of 6,151 differed, now none); every verb of ن د و is a speech opener, a call where the text shows no speech, with No speech here and the reader's own opener roots; the two pronouns of one word are two places; spelling kinds are named and grammar endings kept apart; ة turned ت by an attached pronoun is no longer a spelling, so ٱمْرَأَتُ shows its seven places. Dialogue tags an opener in place. A jump into the reader from a Study screen, Search or a case leaves Back to …, and the screen left stays alive behind the reader. The top bar is two rows on a narrow screen. The MCP gained root_spread, find_supplications and surah_frame."
     },
     {
       "id": "clips",
@@ -837,6 +837,11 @@
       "id": "help-is-a-mark-beside-the-title",
       "decision": "Help for a tool is a small ? at the end of its title and at the end of its entry in the Study menu, never a labelled button under the heading.",
       "why": "The maintainer, 2026-11-22: a How it works button under each heading felt non-standard, and asked for a ? or info mark beside each menu entry. The mark is the same sign as the Guide's in the top bar, costs a heading nothing, and lets a reader see how a tool works before opening it."
+    },
+    {
+      "id": "a-screen-is-titled-as-its-menu-names-it",
+      "decision": "A screen's title is the name its menu entry or tab uses: Roots, Compare, Vault, Investigate, Motifs.",
+      "why": "The titles had been The Roots, Comparisons, The Vault, The Case Archive and بُيوت, so a reader chose one name and landed on another. The maintainer, 2026-11-22, asked for the menu to be renamed if that was easier; it was not, because the menu is drawn in fourteen clips and the titles in two, so the titles were renamed and those two clips corrected."
     }
   ],
   "fileMap": [
@@ -1331,7 +1336,7 @@
       },
       {
         "id": "vault",
-        "title": "The Vault",
+        "title": "Vault",
         "seconds": 40,
         "guideChapter": "study",
         "film": "https://claude.ai/artifact/WVQULA5bWmTJDHG3C5VwqR"

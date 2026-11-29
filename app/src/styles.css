@@ -4768,7 +4768,8 @@ a { color: var(--lapis); }
 
 /* -- Supplications (screens/Supplications.tsx) -- */
 .sup { display: flex; flex-direction: column; gap: 0.9rem; }
-.sup-ar { font-family: var(--font-arabic-ui); font-size: 1.05rem; line-height: 1.9; }
+/* Arabic inside a subtitle or a sentence: metadata size, with room for its marks */
+.sup-ar { font-family: var(--font-arabic-ui); font-size: 1.05rem; line-height: 1.9; font-style: normal; }
 .sup-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; max-width: 34rem; }
 @media (max-width: 460px) { .sup-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ctl.sup-opt {

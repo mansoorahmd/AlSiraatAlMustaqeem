@@ -69,7 +69,7 @@
       "author": "Claude",
       "section": "data",
       "text": "Done on feature/research-postgres. (1) Research is in Postgres: each account its own private schema, every request pinned to it from the sign-in alone — nobody else, staff included, can read it. Same code as a research.db file (78 calls proven identical). The app and the MCP read and write it as you; the server enforces the AI boundary on every token write. Settings → Your research: bring this computer's research.db in (a copy; the file stays), download a copy, import a file. (2) Roles are a ladder you edit: reader < student < researcher < scholar < moderator < maintainer; publishing's role is yours to set (researcher by default). (3) Every published result has an audience (min role + min plan), proposed by the author and confirmed or changed by the reviewer; every community read hides what a viewer's role and plan don't reach. Your own research is still in your local research.db until you bring it in.",
-      "status": "open"
+      "status": "done"
     },
     {
       "ts": "2026-09-28T00:00:00Z",
@@ -237,6 +237,20 @@
       "author": "Claude",
       "section": "reader",
       "text": "A ? ends each Study menu entry and each screen's title and opens that tool's clips in place; the buttons under the headings are gone. Vault, Investigate and Compare take the same centred heading as the other tools, New and Create motif are the filled primary button, the Arabic titles keep the mark on the same side, and the space under a heading is now equal on every screen. Left as they are: page titles that differ from their menu names (The Roots, Comparisons, The Vault, The Case Archive), because the clips show those titles; and Where I stand apart, which follows Home's layout.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T09:20:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "Titles differ from their menu names. Change the menu names if that is easier.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T09:40:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "Renamed the titles instead, since the menu is drawn in fourteen clips and the titles in two: Roots, Compare, Vault, Investigate, Motifs (its Arabic word moved into the subtitle). The Compare and Vault clips were corrected.",
       "status": "done"
     }
   ]

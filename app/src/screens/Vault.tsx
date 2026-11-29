@@ -27,7 +27,7 @@ export function Vault() {
   return (
     <div className="sheet">
       <header className="home-head">
-        <h1>The Vault<HowItWorks screen="vault" of="The Vault" /></h1>
+        <h1>Vault<HowItWorks screen="vault" of="Vault" /></h1>
         <p className="subtitle">
           Meanings you have established — your own lexicon, family by family.
         </p>

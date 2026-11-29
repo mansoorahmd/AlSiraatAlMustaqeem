@@ -56,7 +56,7 @@ export function Compare() {
   return (
     <div className="sheet compare-screen">
       <header className="home-head">
-        <h1>Comparisons<HowItWorks screen="compare" of="Compare" /></h1>
+        <h1>Compare<HowItWorks screen="compare" of="Compare" /></h1>
         <p className="subtitle">Named boards of āyāt and roots studied side by side.</p>
       </header>
       <div className="screen-top">

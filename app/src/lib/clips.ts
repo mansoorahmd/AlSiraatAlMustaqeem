@@ -45,7 +45,7 @@ export const CLIPS = [
   { id: "notes", title: "Notes and questions", seconds: 38.5, chapter: "study" },
   { id: "indications", title: "Indications", seconds: 37.5, chapter: "study" },
   { id: "motifs", title: "Motifs", seconds: 37.5, chapter: "study" },
-  { id: "vault", title: "The Vault", seconds: 40, chapter: "study" },
+  { id: "vault", title: "Vault", seconds: 40, chapter: "study" },
   { id: "cases", title: "A case and its board", seconds: 38.75, chapter: "research" },
   { id: "publish", title: "Publishing and review", seconds: 37, chapter: "research" },
   { id: "assistant", title: "Your AI assistant", seconds: 37.5, chapter: "ai" },

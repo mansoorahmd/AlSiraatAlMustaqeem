@@ -50,10 +50,10 @@ export function Motifs() {
   return (
     <div className="sheet motifs-screen">
       <header className="home-head">
-        <h1><span className="quran">بُيوت</span><HowItWorks screen="motifs" of="Motifs" /></h1>
+        <h1>Motifs<HowItWorks screen="motifs" of="Motifs" /></h1>
         <p className="subtitle">
-          Motifs — your own collections of roots that share a linguistic motif. Add roots to a motif
-          from any root's page.
+          Your own collections of roots that share a linguistic motif (<span className="sup-ar" dir="rtl">بُيوت</span>).
+          Add roots to a motif from any root's page.
         </p>
       </header>
 

@@ -197,7 +197,8 @@ Keep **symmetry and alignment** the default in every screen. This is a standing 
   an opaque background). The actions must always be reachable. See `.propose`.
 - **Icon-only buttons need `title` + `aria-label`**, and a visible hover state.
 - **One heading for a tool screen.** `<header className="home-head">`: a centred `<h1>` ending
-  in its help mark, then a `.subtitle`; under it the screen's one primary action at the left
+  in its help mark, then a `.subtitle`. The title is the name the menu or the tab uses for the
+  screen (Roots, Compare, Vault, Investigate, Motifs), not a second name for it; under it the screen's one primary action at the left
   (`.ctl.primary` with a `.ml-ic` icon slot). An Arabic title is a `.quran` span inside the
   `<h1>`, never the `<h1>` itself, so the mark ends the title on the same side everywhere.
 - **Errors** appear in a tinted block near the top of the panel with `role="alert"`, not as a bare

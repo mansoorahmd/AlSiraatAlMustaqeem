@@ -27,7 +27,7 @@ export function Investigate() {
   return (
     <div className="sheet">
       <header className="home-head">
-        <h1>The Case Archive<HowItWorks screen="investigate" of="Cases" /></h1>
+        <h1>Investigate<HowItWorks screen="investigate" of="Investigate" /></h1>
         <p className="subtitle">Open investigations and closed verdicts, kept under seal.</p>
       </header>
       <div className="rule">🔏</div>
