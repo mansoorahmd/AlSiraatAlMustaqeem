@@ -53,6 +53,14 @@ CREATE TABLE words (id INTEGER PRIMARY KEY, verse_id INTEGER REFERENCES verses(i
   transliteration_language TEXT, root_form_id INTEGER REFERENCES root_forms(id), root_buckwalter TEXT,
   root_arabic TEXT, lemma_buckwalter TEXT, lemma_arabic TEXT, pos TEXT, pos_arabic TEXT, pos_english TEXT,
   pos_class TEXT, UNIQUE(verse_key, position));
+CREATE TABLE reading_transmitters (id INTEGER PRIMARY KEY, reader TEXT NOT NULL, transmitter TEXT NOT NULL,
+  has_text INTEGER NOT NULL, UNIQUE(reader, transmitter));
+CREATE TABLE reading_variants (id INTEGER PRIMARY KEY, verse_key TEXT NOT NULL, word_position INTEGER,
+  word_positions TEXT NOT NULL, variant_arabic TEXT, variant_translit TEXT, arabic_source TEXT, source TEXT NOT NULL,
+  kind TEXT NOT NULL, effect TEXT NOT NULL, effect_lemma TEXT, effect_root TEXT, effect_found_at TEXT, effect_by TEXT,
+  checked TEXT NOT NULL, decision TEXT, decision_note TEXT);
+CREATE TABLE reading_variant_readers (variant_id INTEGER NOT NULL REFERENCES reading_variants(id),
+  transmitter_id INTEGER NOT NULL REFERENCES reading_transmitters(id), PRIMARY KEY (variant_id, transmitter_id));
 CREATE VIEW word_occurrences AS
 SELECT ws.verse_key, ws.word_position, ws.form_arabic, ws.form_buckwalter, ws.pos, ws.pos_english, ws.pos_class,
   ws.verb_aspect, ws.verb_voice, ws.verb_mood, ws.verb_form, ws.derivation, ws.noun_case, ws.noun_state,
@@ -107,6 +115,14 @@ export function makeFixture(name: string, opts: { breakChapters?: boolean; dropW
   ins(db, "word_segments", { id: 1, verse_key: "1:2", word_position: 1, segment_number: 1, segment_type: "PREFIX", form_arabic: "ٱلْ" });
   ins(db, "word_segments", { id: 2, verse_key: "1:2", word_position: 1, segment_number: 2, segment_type: "STEM",
     form_arabic: "حَمْدُ", lemma_arabic: "حَمْد", root_arabic: "حمد", root_form_id: 1, noun_case: "NOM", number: "S" });
+  // a variant reading of 1:1 word 1, read by two transmitters (a composite key, NULLs, Arabic)
+  ins(db, "reading_transmitters", { id: 1, reader: "Reader A", transmitter: "Transmitter A", has_text: 1 });
+  ins(db, "reading_transmitters", { id: 2, reader: "Reader A", transmitter: "Transmitter B", has_text: 0 });
+  ins(db, "reading_variants", { id: 1, verse_key: "1:1", word_position: 1, word_positions: "1",
+    variant_arabic: BISMILLAH.split(" ")[0], variant_translit: null, arabic_source: "kfgqpc:test", source: "kfgqpc",
+    kind: "imala", effect: "same-lemma", effect_by: "pronunciation", checked: "one-source" });
+  ins(db, "reading_variant_readers", { variant_id: 1, transmitter_id: 1 });
+  ins(db, "reading_variant_readers", { variant_id: 1, transmitter_id: 2 });
   db.close();
   return path;
 }

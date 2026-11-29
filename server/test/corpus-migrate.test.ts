@@ -29,15 +29,15 @@ describe("migrating quran.db into Postgres", () => {
   it("copies every table and the view, and the verifier calls it exact", async () => {
     const res = await migrateCorpus({ sqlitePath: source, runner: r });
     expect(res.tables.find((t) => t.name === "word_segments")?.rows).toBe(2);
-    expect(res.totalRows).toBe(21);
+    expect(res.totalRows).toBe(26);
 
     const rep = await verifyCorpus({ sqlitePath: source, runner: r });
     expect(rep.problems).toEqual([]);
     expect(rep.ok).toBe(true);
     expect(rep.tables.every((t) => t.columnsMatch && t.contentMatch)).toBe(true);
     expect(rep.view).toEqual({ sqliteRows: 1, pgRows: 1, contentMatch: true });   // only the STEM
-    expect(rep.foreignKeys).toEqual({ expected: 9, found: 9 });
-    expect(rep.indexes).toEqual({ expected: 29, found: 29 });
+    expect(rep.foreignKeys).toEqual({ expected: 11, found: 11 });
+    expect(rep.indexes).toEqual({ expected: 31, found: 31 });
     expect(rep.arabicProbe).toMatchObject({ verseKey: "1:1", pg: BISMILLAH, equal: true });
     expect(rep.source.matches).toBe(true);
   });

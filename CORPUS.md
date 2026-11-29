@@ -80,6 +80,40 @@ verses_fts / translations_fts   FTS5 indexes (unicode61)
 
 `corpus_meta` holds the edition (`corpus_version`, `schema_version`), so it travels with the file.
 
+### Variant readings (qirāʾāt)
+
+```
+reading_transmitters      id (1–14, at-Taysīr's order), reader, transmitter, has_text
+reading_variants          id, verse_key, word_position (null for a stretch), word_positions ("21+22"),
+                          variant_arabic, variant_translit, arabic_source, source, kind,
+                          effect, effect_lemma, effect_root, effect_found_at, effect_by,
+                          checked, decision, decision_note
+reading_variant_readers   variant_id → reading_variants, transmitter_id → reading_transmitters
+```
+
+Every word the seven readers (fourteen transmitters) read otherwise than our Ḥafṣ text: one row per
+word and reading, and the transmitters who read it. Two sources, compared with each other: the
+readings of **at-Taysīr** (ad-Dānī), from Corpus Coranicum via Nizamani's dataset
+(github.com/arnizamani/corpus_coranicum_variants_dataset, data **CC BY-SA 4.0**: reuse must credit
+it and share alike), and the **King Fahd Complex** texts of seven transmissions (`has_text`), which
+also give the Arabic as printed. `source` says which of them shows a reading (`taysir`, `kfgqpc`,
+`both`); `checked` = `two-sources` when a transmitter's at-Taysīr reading is confirmed by its own
+text. `arabic_source` is `kfgqpc:<text>` (as printed), or `converted` (made from our Ḥafṣ word and
+the transliteration, in our notation). `kind`: `letters`, `vowels`, `alif`, `hamza-added`,
+`hamza-dropped`, and the pronunciation-only `silah`, `imala`, `connected`, `ishmam`.
+
+`effect` is found, not judged: the reading's word is looked up among our own words and stems
+(`effect_found_at` names where), and a match is `same-lemma`, `other-lemma` (same root) or
+`other-root`; a pronunciation-only reading is `same-lemma`; a narrow rule settles dropped hamzas
+of a transmission's general softening (`effect_by` = `rule`); the rest is `undecided`.
+
+The tables are **draft** (`corpus_meta.readings_status`) until the review is done. They are rebuilt
+from `sources/` (not in git) by `node --no-warnings corpus-core/scripts/qiraat-build.mjs --into-corpus`,
+which writes them only when all its checks pass, in one transaction, and touches no other table;
+the working detail and the review list stay in `sources/qiraat-test.db`, and the reviewer's
+decisions in `sources/qiraat-decisions.db`. `corpus_meta` also records `readings_built` and
+`readings_sources`. Then reload Postgres (`npm run corpus:migrate`).
+
 ### Handy queries
 
 ```sql
@@ -132,7 +166,7 @@ channel's own keys (`corpus_version`, `schema_version`) plus the source file's s
 
 **Verification is total, not sampled.** Every table is reduced on both sides to a row count and an
 order-independent fingerprint of every column of every row, so one changed diacritic fails it. Also
-checked: column lists, the `word_occurrences` view (count + content), 9/9 foreign keys, 29/29
+checked: column lists, the `word_occurrences` view (count + content), 11/11 foreign keys, 31/31
 indexes, and that the copy is of *this* file. First real run: **294,804 rows, 143.5 MB, 18 s,
 exact**.
 
