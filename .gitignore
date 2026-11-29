@@ -51,3 +51,6 @@ deploy/corpus/
 
 # test logins (passwords for the deployed server) — see server/src/test-users-cli.ts
 test-users.csv
+
+# third-party source datasets (downloaded, not ours; see each folder's LICENSE)
+sources/
