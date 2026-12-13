@@ -40,6 +40,7 @@ export const FEATURES = [
   { key: "linkages", group: "read", label: "Where roots meet", description: "roots that keep company, and where two occur together" },
   { key: "lens", group: "read", label: "Āyah lens", description: "an āyah's links to the rest of the Book, rarest first, and the list of rare links" },
   { key: "compare", group: "read", label: "Compare", description: "forms, roots and āyāt side by side" },
+  { key: "readings", group: "read", label: "Variant readings", description: "the seven readers' readings that differ from Ḥafṣ, word by word (a draft under review)" },
   // interaction
   { key: "notes", group: "interact", label: "Notes & questions", description: "notes and open questions on āyāt and words" },
   { key: "indications", group: "interact", label: "Indications", description: "your indications, refinements, and the Vault of established roots" },
@@ -78,6 +79,7 @@ export function featureForCorpus(method: string, path: string): PlanFeature {
   if (/^\/chapters\/[^/]+\/frame$/.test(p)) return "compare";
   if (p === "/diff") return "similar";
   if (p === "/spellings" || /^\/spellings\/[^/]+$/.test(p)) return "spelling";
+  if (p === "/readings" || p === "/readings/summary" || /^\/verses\/[^/]+\/readings(\/as\/[^/]+)?$/.test(p)) return "readings";
   if (/^\/(chapters|verses)\/[^/]+\/echoes$/.test(p)) return "echoes";
   if (/^\/verses\/[^/]+\/similar$/.test(p)) return "similar";
   if (/^\/verses\/[^/]+\/links$/.test(p) || /^\/links(\/|$)/.test(p)) return "lens";

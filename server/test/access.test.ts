@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { runMigrations, type SqlRunner } from "../src/migrate.js";
 import type { Env, Principal } from "../src/roles.js";
 import { loadTiers, setTier, removeTier, clearTierCache, TierError } from "../src/plans.js";
-import { setPlan } from "../src/invites.js";
+import { setPlan } from "../src/accounts.js";
 import {
   listRules, setRule, removeRule, featureMin, featuresFor, requirePlanFeature, requireCorpusFeature,
   requireResearchFeature, itemFilter, clearResourceAccessCache,
@@ -70,7 +70,7 @@ describe("plan tiers are data", () => {
     await ladder();
     await expect(removeTier(r, "free")).rejects.toThrow();
     await expect(removeTier(r, "pro")).rejects.toThrow(/required by \d+ resource/);   // every feature (reset to pro)
-    const [u] = await r.query(`INSERT INTO users (email, plan) VALUES ('s@x.org', 'student') RETURNING id`);
+    const [u] = await r.query(`INSERT INTO users (sso_sub, email, plan) VALUES ('s@x.org', 's@x.org', 'student') RETURNING id`);
     await expect(removeTier(r, "student")).rejects.toThrow(/held by 1 account/);
     await setPlan(r, { userId: String(u!.id), plan: "free" });
     await removeTier(r, "student");
@@ -78,7 +78,7 @@ describe("plan tiers are data", () => {
   });
 
   it("an account can only hold a tier that exists — in code and in the database", async () => {
-    const [u] = await r.query(`INSERT INTO users (email) VALUES ('a@x.org') RETURNING id`);
+    const [u] = await r.query(`INSERT INTO users (sso_sub, email) VALUES ('a@x.org', 'a@x.org') RETURNING id`);
     await expect(setPlan(r, { userId: String(u!.id), plan: "ghost" })).rejects.toThrow(/unknown plan tier/);
     await expect(r.query(`UPDATE users SET plan = 'ghost' WHERE id = $1`, [u!.id])).rejects.toThrow();
   });
@@ -139,6 +139,7 @@ describe("which feature a request uses", () => {
       ["GET", "/verses/1:1/wazn", "wazn"],
       ["POST", "/occurrences", "search"], ["POST", "/wording-check", "search"], ["GET", "/diff", "similar"],
       ["GET", "/spellings", "spelling"], ["GET", "/spellings/2:124:3", "spelling"],
+      ["GET", "/readings", "readings"], ["GET", "/readings/summary", "readings"], ["GET", "/verses/1:4/readings", "readings"], ["GET", "/verses/1:4/readings/as/2", "readings"],
       ["GET", "/chapters/20/speech-openers", "text"], ["GET", "/verses/1:7/pronouns", "text"],
       ["POST", "/spread", "roots"], ["GET", "/supplications", "search"], ["GET", "/chapters/2/frame", "compare"],
       ["GET", "/roots/Hmd/linkages", "linkages"], ["GET", "/roots/Hmd/with/rbb", "linkages"],
@@ -232,6 +233,22 @@ describe("a feature guards the corpus reads that use it", () => {
     expect(await status("/corpus/roots/Hmd", "free")).toBe(200);
   });
 
+  it("the variant readings are their own feature, seeded free", async () => {
+    const [seed] = await r.query("SELECT 1 AS one FROM resource_access WHERE kind = 'feature' AND \"key\" = 'readings'");
+    expect(seed).toBeTruthy();
+    for (const p of ["/corpus/readings", "/corpus/readings/summary", "/corpus/verses/1:1/readings"]) {
+      expect(await status(p), p).toBe(401);
+      expect(await status(p, "free"), p).toBe(402);
+    }
+    await setRule(r, "feature", "readings", "free");
+    const res = await get("/corpus/readings?pronunciation=1", "free");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ total: 1, items: [{ verseKey: "1:1", kind: "imala" }] });
+    expect(await status("/corpus/verses/1:1/readings", "free")).toBe(200);
+    // the text stays its own rule
+    expect(await status(V, "free")).toBe(402);
+  });
+
   it("the community is a feature too", async () => {
     expect(await status("/community-thing")).toBe(401);
     await setRule(r, "feature", "community", null);
@@ -246,6 +263,7 @@ describe("staff pass every plan gate", () => {
   it("a moderator or maintainer on free reads and writes what is locked to pro", async () => {
     for (const role of ["moderator", "maintainer"]) {
       expect((await as(role, V)).status).toBe(200);                                  // a corpus read
+      expect((await as(role, "/corpus/readings")).status).toBe(200);                 // the variant readings
       expect((await as(role, "/community-thing")).status).toBe(200);                 // the claims they review
       expect((await as(role, "/research/notes/n1", "PUT")).status).toBe(200);        // their own records
     }

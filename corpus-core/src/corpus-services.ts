@@ -4,7 +4,7 @@
 //   tests, MCP local createCorpusServices(sqliteCorpus(quran.db))
 //
 // Same code, same routes (routes/content.ts, roots.ts, similarity.ts, echoes.ts, links.ts,
-// constructions.ts, tools.ts), same JSON.
+// constructions.ts, tools.ts, readings.ts), same JSON.
 // The one thing that may differ is ENTITLEMENT: the research server leaves out translations and
 // dictionaries a caller's plan doesn't reach; over quran.db there is nothing to filter.
 
@@ -21,6 +21,7 @@ import { ConstructionIndex } from "./constructions.js";
 import { SpellingIndex, WordFormIndex } from "./spellings.js";
 import { OccurrenceFinder } from "./occurrences.js";
 import { WordingIndex } from "./wording.js";
+import { ReadingIndex } from "./readings.js";
 
 export interface CorpusServices {
   /** the database itself — for the few functional helpers (wazn, expression search) */
@@ -39,6 +40,8 @@ export interface CorpusServices {
   occurrences: OccurrenceFinder;
   /** any Arabic text set against the Book; two āyāt word against word */
   wording: WordingIndex;
+  /** the variant readings (qirāʾāt): who reads each word otherwise, and what a lookup found */
+  readings: ReadingIndex;
 }
 
 export function createCorpusServices(corpus: CorpusDb): CorpusServices {
@@ -61,6 +64,7 @@ export function createCorpusServices(corpus: CorpusDb): CorpusServices {
     wordForms,
     occurrences: new OccurrenceFinder(links, constructions, wordForms, spellings),
     wording: new WordingIndex(corpus),
+    readings: new ReadingIndex(corpus),
   };
 }
 
@@ -69,7 +73,7 @@ export function createCorpusServices(corpus: CorpusDb): CorpusServices {
 export async function warmCorpus(s: CorpusServices): Promise<void> {
   await Promise.all([
     s.echoes.build(), s.links.build(), s.constructions.build(), s.spellings.build(), s.wordForms.build(),
-    s.wording.build(), s.engine.build(), s.freetext.build(),
+    s.wording.build(), s.engine.build(), s.freetext.build(), s.readings.build(),
   ]);
 }
 

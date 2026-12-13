@@ -3693,13 +3693,13 @@ a { color: var(--lapis); }
   font-size: var(--fs-small); }
 .acct-ok { color: var(--ink); }
 .acct-muted { color: var(--ink-faint); }
+.acct-row dd a { color: var(--lapis); }
 
 /* --- sections --- */
 .acct-section { display: flex; flex-direction: column; gap: 0.6rem;
   padding-top: 0.9rem; border-top: 1px solid var(--paper-edge); }
 .acct-section h3 { margin: 0; font-size: var(--fs-small); font-weight: 600; color: var(--ink); }
 .acct-actions { display: flex; gap: 0.5rem; }
-.acct-alt { margin: 0; font-size: var(--fs-small); color: var(--ink-soft); }
 .acct-footer { padding-top: 0.9rem; border-top: 1px solid var(--paper-edge); }
 
 .acct-code-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
@@ -3783,16 +3783,30 @@ a { color: var(--lapis); }
   font-size: var(--fs-small); color: var(--ink); background: var(--paper);
   border: 1px solid var(--paper-edge); border-radius: 6px; }
 
-/* day-0 owner gate — the app asks whose research this is before anything else */
+/* the sign-in gate (auth/AuthGate.tsx): what shows before the app, and over it */
 .gate { min-height: 100vh; display: grid; place-items: center; padding: 2rem 1rem;
   background: var(--desk); background-image: var(--grain); }
-.gate-card { width: min(30rem, 100%); display: flex; flex-direction: column; gap: 0.9rem;
+.gate-card { width: min(30rem, 100%); max-height: 90vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.9rem;
   background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 12px;
   padding: 1.6rem 1.5rem; }
 .gate-title { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--ink); }
 .gate-lede { margin: 0; font-size: var(--fs-small); color: var(--ink-soft); line-height: 1.6; }
-.gate-card .acct-field input { width: 100%; padding: 0.5rem 0.65rem; font: inherit;
-  border: 1px solid var(--paper-edge); border-radius: 6px; background: var(--paper); }
+.gate-lede a { color: var(--lapis); word-break: break-all; }
+.gate-wait { margin: 0; font-size: var(--fs-small); color: var(--ink-soft); }
+/* a refusal about the account itself (email not verified): over the whole app */
+.auth-scrim { position: fixed; inset: 0; z-index: 90; }
+/* the session ended while the app was open: a bar over it, the app stays as it was */
+.auth-bar { position: fixed; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 85;
+  width: min(44rem, calc(100vw - 2rem)); display: flex; align-items: center;
+  justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap;
+  padding: 0.6rem 0.8rem; border-radius: 8px; font-size: var(--fs-small); line-height: 1.9;
+  background: var(--paper); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  box-shadow: var(--shadow-lift); }
+.auth-bar-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 18rem; }
+.auth-bar-text strong { font-weight: 600; color: var(--ink); }
+.auth-bar-error { color: var(--wax-dark); }
+.auth-bar-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
 
 /* sharing blocked because the open database belongs to someone else */
 .share-blocked { flex: 0 0 auto; font-size: var(--fs-label); color: var(--ink-faint);
@@ -4667,8 +4681,8 @@ a { color: var(--lapis); }
 .chr-who-outside td { color: var(--ink-faint); font-style: italic; }
 
 /* -- the Links panel's tabs, characters and pronouns (reader/LinksPanel.tsx) -- */
-.lp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 0.25rem; }
-@media (max-width: 520px) { .lp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; } }
+.lp-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 0.25rem; }
+@media (max-width: 520px) { .lp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-tabs .how-tip { justify-self: start; } }
 .ctl.lp-tab { border-color: var(--paper-edge); background: var(--paper); color: var(--ink-soft); min-width: 0; }
 .ctl.lp-tab.active { border-color: var(--ink-faint); color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold); }
 .lp-tab-count {
@@ -4990,3 +5004,160 @@ a { color: var(--lapis); }
   .topbar .study-wrap { position: static; }
   .topbar .study-menu { inset-inline: 0.75rem; top: calc(100% + 0.3rem); width: auto; max-height: calc(100vh - 9rem); overflow-y: auto; }
 }
+
+/* -- the King Fahd Complex's own fonts for its printed texts of the other transmissions
+   (app/public/fonts/kfgqpc/, from sources/kfgqpc/<text>/font/). A browser fetches a face only when
+   text set in it is drawn, so each loads on demand, the first time that text is read. -- */
+@font-face { font-family: "KFGQPC warsh"; src: url("/fonts/kfgqpc/warsh.10.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC qaloon"; src: url("/fonts/kfgqpc/qaloon.10.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC bazzi"; src: url("/fonts/kfgqpc/bazzi.7.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC qumbul"; src: url("/fonts/kfgqpc/qumbul.7.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC doori"; src: url("/fonts/kfgqpc/doori.9.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC soosi"; src: url("/fonts/kfgqpc/soosi.9.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFGQPC shouba"; src: url("/fonts/kfgqpc/shouba.8.woff2") format("woff2"); font-display: swap; }
+.quran.kfgqpc-warsh { font-family: "KFGQPC warsh", var(--font-quran-uthmani); }
+.quran.kfgqpc-qaloon { font-family: "KFGQPC qaloon", var(--font-quran-uthmani); }
+.quran.kfgqpc-bazzi { font-family: "KFGQPC bazzi", var(--font-quran-uthmani); }
+.quran.kfgqpc-qumbul { font-family: "KFGQPC qumbul", var(--font-quran-uthmani); }
+.quran.kfgqpc-doori { font-family: "KFGQPC doori", var(--font-quran-uthmani); }
+.quran.kfgqpc-soosi { font-family: "KFGQPC soosi", var(--font-quran-uthmani); }
+.quran.kfgqpc-shouba { font-family: "KFGQPC shouba", var(--font-quran-uthmani); }
+
+/* -- Readings (screens/Readings.tsx): the variant readings, a draft -- */
+.rdg-draft {
+  margin: 0; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: var(--fs-small); line-height: 1.9; color: var(--ink);
+  background: color-mix(in srgb, var(--gold) 10%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+}
+.rdg-draft { overflow-wrap: anywhere; }   /* the credit names a long address */
+/* one grid for every chip: kinds, effects and transmitters share the same columns */
+.rdg-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.35rem; }
+.rdg-group-label { grid-column: 1 / -1; margin-top: 0.35rem; font-size: var(--fs-small); font-weight: 500; line-height: 1.9; color: var(--ink-soft); }
+.rdg-group-label:first-child { margin-top: 0; }
+.sp-kind.rdg-chip { width: 100%; min-width: 0; justify-content: space-between; }
+.rdg-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rdg-chip-sub { font-size: var(--fs-label); color: var(--ink-soft); }
+.sp-kind.rdg-pron { border-style: dashed; }
+.rdg-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; align-items: end; }
+.rdg-fields .sp-input { max-width: none; }
+.sp-input.rdg-select { font-family: inherit; font-size: var(--fs-small); }
+.rdg-head, .rdg-row {
+  display: grid; gap: 0.35rem 0.75rem; align-items: center;
+  grid-template-columns: 6.5rem minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.4fr) minmax(0, 1.1fr);
+}
+.rdg-row > .rdg-mark-lines { grid-column: 1 / -1; }
+.rdg-head { padding: 0 0.8rem; font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); }
+.rdg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.rdg-row {
+  min-width: 0; padding: 0.45rem 0.8rem; font-size: var(--fs-small); line-height: 1.9;
+  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: var(--radius-card);
+}
+.rdg-row-pron { background: color-mix(in srgb, var(--paper-edge) 25%, var(--paper)); }
+.rdg-place { justify-self: start; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rdg-words { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.5rem; min-width: 0; }
+/* Arabic at metadata size, with room for marks above and below */
+.rdg-ar { font-family: var(--font-arabic-ui); font-size: 1.15rem; line-height: 2; color: var(--ink); overflow-wrap: anywhere; }
+.rdg-hafs { color: var(--ink-soft); }
+.rdg-var { font-weight: 600; }
+.rdg-arrow { font-size: var(--fs-label); color: var(--ink-faint); }
+.rdg-kind { display: flex; flex-direction: column; min-width: 0; }
+.rdg-translit { font-style: italic; color: var(--ink-soft); overflow-wrap: anywhere; }
+.rdg-who { min-width: 0; overflow-wrap: anywhere; }
+.rdg-effect { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; min-width: 0; }
+.rdg-lemma { font-size: 1.05rem; }
+.rdg-one {
+  display: inline-flex; padding: 0 0.45rem; border: 1px dashed var(--paper-edge); border-radius: 999px;
+  font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .rdg-head { display: none; }
+  .rdg-row { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .rdg-fields { grid-template-columns: minmax(0, 1fr); }
+}
+/* a root's page: how many readings touch the root */
+.root-readings { margin: 0.4rem 0 0; font-size: var(--fs-small); line-height: 1.9; }
+.root-readings-note { color: var(--ink-soft); }
+/* the reader: an āyah's Readings tab (components/reader/LinksPanel.tsx) */
+.lp-rdg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.lp-rdg-word {
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.35rem 0.6rem;
+  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 8px;
+}
+.lp-rdg-word.lit { background: rgba(37, 99, 235, 0.04); }
+.lp-rdg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; }
+.lp-rdg-hafs { font-family: var(--font-arabic-ui); font-size: 1.15rem; line-height: 2; }
+.lp-rdg-var {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0.2rem 0.6rem; align-items: baseline; padding-top: 0.2rem; border-top: 1px dotted var(--paper-edge);
+  font-size: var(--fs-small); line-height: 1.9;
+}
+.lp-rdg-pron { color: var(--ink-soft); }
+.lp-rdg-ar { font-size: 1.1rem; line-height: 2; }
+.lp-rdg-meta { display: flex; flex-direction: column; min-width: 0; }
+.lp-rdg-translit { font-style: italic; color: var(--ink-soft); overflow-wrap: anywhere; }
+.lp-rdg-who, .lp-rdg-effect { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .lp-rdg-var { grid-template-columns: minmax(0, 1fr); } }
+.lp-rdg-var > .rdg-mark-lines { grid-column: 1 / -1; }
+/* the marks: what about a reading is not confirmed (components/ReadingMarks.tsx), quiet and in a slot of their own */
+.rdg-marks { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.3rem; min-width: 0; }
+.rdg-marks .rdg-mark { white-space: normal; max-width: 100%; }   /* a long mark wraps inside its slot rather than overflow the row */
+.rdg-mark {
+  display: inline-flex; align-items: center; padding: 0 0.45rem; border: 1px dashed var(--paper-edge); border-radius: 999px;
+  font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); white-space: nowrap; cursor: help;
+}
+.rdg-mark-arabic { border-color: color-mix(in srgb, var(--gold) 55%, var(--paper-edge)); }
+.rdg-mark-effect { border-style: dotted; }
+.rdg-mark-lines { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.rdg-mark-line { margin: 0; font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); overflow-wrap: anywhere; }
+.rdg-mark-ar { font-family: var(--font-arabic-ui); font-size: 1rem; line-height: 1.9; color: var(--ink); }
+.rdg-more { font-size: var(--fs-label); }
+.rdg-legend { margin: 0.35rem 0 0.75rem; font-size: var(--fs-small); line-height: 1.9; }
+.rdg-legend-body { margin-top: 0.3rem; padding: 0.5rem 0.8rem; background: var(--paper); border: 1px solid var(--paper-edge); border-radius: var(--radius-card); }
+.rdg-legend-intro { margin: 0.2rem 0; color: var(--ink-soft); }
+.rdg-legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.rdg-legend-list li { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 4.5rem; gap: 0.6rem; align-items: baseline; }
+.rdg-legend-slot { min-width: 0; }
+.rdg-legend-n { text-align: end; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+@media (max-width: 640px) { .rdg-legend-list li { grid-template-columns: minmax(0, 1fr) 4rem; } .rdg-legend-slot { grid-column: 1 / -1; } }
+/* a whole āyah read as another transmitter: each unconfirmed kind has its own line style, named in a legend */
+.rdg-as-conv { text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 0.55em; }
+.rdg-as-unconv { font-family: var(--font-ui); font-style: italic; font-size: 0.6em; vertical-align: middle; unicode-bidi: isolate; }
+.rdg-as-unpaired { text-decoration: underline dashed; text-underline-offset: 0.55em; }
+.rdg-as-alt { text-decoration: underline double; text-underline-offset: 0.55em; }
+.rdg-as-legend { list-style: none; margin: 0; padding: 0; font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); }
+.rdg-as-sample { display: inline-block; min-width: 3.5rem; color: var(--ink); font-style: normal; font-size: var(--fs-label); vertical-align: baseline; }
+.rdg-as-recon-note p { margin: 0; }
+/* "Read this āyah as…": one grid, a reader and his two transmitters on each row */
+.rdg-as-box { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.75rem; }
+.rdg-as-label { font-size: var(--fs-small); font-weight: 500; line-height: 1.9; color: var(--ink-soft); }
+.rdg-as-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3rem 0.4rem; align-items: center; }
+.rdg-as-reader { min-width: 0; font-size: var(--fs-small); line-height: 1.9; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctl.rdg-as-t {
+  width: 100%; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis;
+  border-color: var(--paper-edge); color: var(--ink); font-size: var(--fs-small);
+}
+.ctl.rdg-as-t.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.rdg-as-current { color: var(--ink-soft); }
+@media (max-width: 640px) { .rdg-as-current { display: none; } }
+.rdg-as {
+  display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; padding: 0.5rem 0.8rem;
+  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: var(--radius-card);
+}
+.rdg-as-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; font-size: var(--fs-small); line-height: 1.9; }
+.rdg-as-who { font-weight: 600; color: var(--ink); }
+.rdg-as-of { font-weight: 400; color: var(--ink-soft); }
+.rdg-as-basis {
+  display: inline-flex; padding: 0 0.5rem; border: 1px solid var(--paper-edge); border-radius: 999px;
+  font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); white-space: nowrap;
+}
+.rdg-as-basis.rdg-as-recon { border-style: dashed; border-color: var(--gold); color: var(--ink); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.rdg-as-num { font-size: var(--fs-label); color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the āyah at reading size: .quran keeps its own line-height; no fixed height anywhere */
+.quran.rdg-as-text { margin: 0; overflow-wrap: anywhere; }
+.rdg-as-diff { background: color-mix(in srgb, var(--gold) 22%, transparent); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.rdg-as-alt { text-decoration: underline dotted; text-underline-offset: 0.45em; }
+.rdg-as-end {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; padding: 0 0.3rem;
+  border: 1px solid var(--gold); border-radius: 999px; vertical-align: middle;
+  font-family: var(--font-ui); font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft);
+}
+.rdg-as-recon-note { margin: 0; font-size: var(--fs-label); line-height: 1.9; color: var(--ink-soft); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.2rem; }

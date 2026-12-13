@@ -1,19 +1,21 @@
 // Roles — a person's standing: what they may DO (features). The ladder is data (role_levels,
-// role-ladder.ts): a maintainer adds learner rungs such as student and scholar. Three rungs are
-// FIXED because the staff powers hang on them, and their ranks never change:
+// role-ladder.ts): a maintainer adds learner rungs such as researcher and scholar. Three rungs are
+// FIXED because the staff powers hang on them, and their ranks never change (the guards below
+// name them). The student rung is fixed in the ladder too (migration 0020): every new account
+// starts on it, so it can't be removed or re-ranked.
 //
 //   reader 0  ·  (learner rungs, 1–79, e.g. student 10 · researcher 20 · scholar 30)  ·
 //   moderator 80 (review)  ·  maintainer 100 (administer)
 //
 // This file stays free of the database: a principal carries its role's rank (loaded with it at
-// sign-in, invites.ts loadPrincipal), so a guard is a comparison. Features whose minimum is the
+// sign-in, accounts.ts loadPrincipal), so a guard is a comparison. Features whose minimum is the
 // maintainer's choice (publishing) are guarded by requireFeature in role-ladder.ts.
 
 import type { MiddlewareHandler } from "hono";
 
 export type Role = string;
 
-/** The fixed rungs and their ranks — seeded by migration 0009, never editable. */
+/** The rungs the guards name, and their ranks — seeded by migration 0009, never editable. */
 export const FIXED_ROLES = { reader: 0, moderator: 80, maintainer: 100 } as const;
 export type FixedRole = keyof typeof FIXED_ROLES;
 /** Learner rungs sit strictly between reader and moderator. */
@@ -29,7 +31,8 @@ export interface Principal {
   // The billing axis (see plans.ts): a tier name from plan_tiers.
   plan?: string;
   planExpiresAt?: string | null;
-  /** How they signed in: the app's session cookie, or a personal API token (session.ts). */
+  /** How they signed in: "session" is a person (the app, with an SSO access token), "token" a
+   *  personal API token (an AI assistant). See session.ts. */
   via?: "session" | "token";
 }
 
@@ -56,7 +59,7 @@ const TOKEN_REFUSED = "an API token can't do this. Sign in to the app instead.";
  *
  * Staff powers (moderator and maintainer) need a signed-in SESSION, never an API token: a token
  * lives in an AI client's config, where it can leak or be steered by a prompt, and reviewing or
- * administering (roles, plans, access rules, invites) is exactly what a leaked credential must
+ * administering (roles, plans, access rules) is exactly what a leaked credential must
  * not reach. An AI assistant only ever suggests.
  */
 export function requireRole(min: FixedRole): MiddlewareHandler<Env> {

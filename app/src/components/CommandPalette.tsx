@@ -31,6 +31,7 @@ const DESTINATIONS: { tab: Tab; label: string; sub: string }[] = [
   { tab: "links", label: "Rare links", sub: "What only a few āyāt share" },
   { tab: "mylinks", label: "My links", sub: "Your saved links, leads and speakers" },
   { tab: "spellings", label: "Spellings", sub: "Words written more than one way" },
+  { tab: "readings", label: "Readings", sub: "Where the seven readers read a word otherwise (a draft)" },
   { tab: "rules", label: "Rule checks", sub: "A rule set against every place it applies" },
   { tab: "characters", label: "Characters", sub: "Names, titles and pronouns that point to one character" },
   { tab: "dialogue", label: "Dialogue", sub: "A sūrah as a script of who speaks to whom" },

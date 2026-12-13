@@ -12,31 +12,35 @@ old data or old layouts.
 
 ## Architecture
 
-Two things run: **Postgres** and the **research server**. The app (in a browser, or the desktop
-window) and the MCP are clients of the research server; nothing else is a server.
+Two things run: **Postgres** and the **research server**. The app (in a browser) and the MCP are
+clients of the research server; nothing else is a server. People sign in at the **MQ SSO**
+(Keycloak), which another team runs.
 
 ```
-your machine                              research server (server/, :8100)
-  app  (Vite :5174, or desktop) ─ cookie ─▶  sign-in · gates (role / plan / audience)
-  MCP  (stdio, or hosted /mcp)  ─ token ──▶  /corpus · /research · /community · /admin · /mcp
-                                                      │
-                                                  Postgres (:5432)
-                                         corpus · research (row-level security) · accounts
+your machine                                         research server (server/, :8100)
+  app  (127.0.0.1:8000/research-gate/) ─ SSO token ─▶  who (sub) · gates (role / plan / audience)
+  MCP  (stdio, or hosted /mcp)         ─ API token ─▶  /corpus · /research · /community · /admin · /mcp
+   │                                                             │
+  MQ SSO (Keycloak, auth.mqadmin.site)                       Postgres (:5432)
+  signs people in                                 corpus · research (row-level security) · accounts
 ```
 
 ```
 AlSiraatAlMustaqeem/
 ├── app/           React 18 + Vite + TypeScript single-page app (reader and investigation UI)
-├── server/        the research server (Hono + Postgres + Better Auth): corpus, research,
+├── server/        the research server (Hono + Postgres): corpus, research,
 │                  accounts, roles, plans, community, the hosted MCP
 ├── corpus-core/   the corpus code (search, roots, similarity, …), its route builders, and the
 │                  golden-parity tests; the research server runs it over Postgres
 ├── mcp/           MCP server: lets an AI study the corpus and propose into the reader's research
-├── electron/      the desktop window around the built app (no back end of its own)
+├── electron/      the desktop window around the built app; it cannot sign in until the MQ SSO
+│                  supports desktop clients
 ├── deploy/        Docker compose, Caddy, backup and update scripts
 ├── mobile/        separate offline Android app (Expo); not an npm workspace, has its own README
 ├── skills/        the organic-quran-study skill that drives the MCP
 ├── docs/          the atlas (atlas.json / atlas.html) and its feedback log
+├── quran-db-kit/  rebuilds quran.db from archived raw data (Python, for that only); its quran.com
+│                  qirāʾāt files are also read by the readings build
 └── quran.db       the corpus source in SQLite, loaded into Postgres (not in git)
 ```
 
@@ -48,8 +52,11 @@ AlSiraatAlMustaqeem/
   rule checks, characters and their mentions, the earlier versions of what they replaced,
   settings). It lives only in the
   reader's account on the research server, private by row-level security. There is no local file.
+- **Accounts**: people sign in through the MQ SSO. The server verifies its access token on every
+  request and finds the account by the token's `sub`. An account is a name and an email. A new
+  account is a student on the free plan; a maintainer changes roles in Admin → People.
 - **Access**: roles say what you may **do** (publish, review, establish, administer); plans say
-  what you may **use and read** (27 plan features, plus per-translation and per-lexicon rules).
+  what you may **use and read** (28 plan features, plus per-translation and per-lexicon rules).
   Staff (moderator and maintainer) pass every plan gate. Every published result is seen only
   by the audience it names. Everything fails closed.
 - **AI boundary**: a request made with an API token may only propose. Its writes are tagged
@@ -58,7 +65,33 @@ AlSiraatAlMustaqeem/
   (`server/src/research/boundary.ts`), and the MCP guard repeats it (`mcp/src/core.ts`).
 
 **Requirements:** Node.js 22 or newer and Postgres 16 running locally. No Python, no native build
-tools.
+tools (Python is needed only to rebuild `quran.db` with `quran-db-kit/`).
+
+## Sign-in is the MQ SSO
+
+People sign in through the MQ SSO (Keycloak, `https://auth.mqadmin.site/realms/mq`, client
+`mq-research-gate`), which another team owns. We never handle passwords or second factors.
+Authorization (roles, plans, audiences) stays ours.
+
+- **The addresses are exact and owned by the SSO.** Locally the app runs at
+  `http://127.0.0.1:8000/research-gate/`: `127.0.0.1`, never `localhost`; port 8000; that base path.
+  Deployed it is `https://research-gate.mqadmin.site/`; the public demo is `https://mqrg.duckdns.org/`
+  (the VPS behind `ssh mqrg`, `/opt/mqrg`). Any other address fails at sign-in. A new
+  one is asked of the SSO owner, never worked around.
+- **All auth code is in `app/src/auth/`** (oidc-client-ts + react-oidc-context). Tokens live in
+  sessionStorage only, never localStorage, a log or a URL. Every call to the server goes through
+  `authFetch`, which sends `Authorization: Bearer <access token>`; a new fetch wrapper must use it.
+- **The access token lives 15 minutes; the refresh token and SSO session 7 days.** The app renews
+  two minutes ahead through its one `renew()` (`keepFresh` in `fetch.ts`; the library's automatic
+  renewal is off). Only a refusal by the SSO ends the session; a network failure is retried.
+- **People are found by `sub`** (`users.sso_sub`), never by email, and only with a verified email.
+  `users.email` is a refreshed copy and is not unique.
+- **No second door.** Don't add a password, magic link, invite or cookie session beside the SSO: it
+  would bypass the SSO's mandatory second factor. Tests and signed-in screenshots use a locally
+  generated signing key (`OIDC_DEV_ISSUER` + `OIDC_DEV_JWKS_FILE`, refused in production), never a
+  real account.
+- **A personal API token lapses with the SSO.** It is accepted only while its owner has signed in
+  to the app within `SSO_RECHECK_DAYS` (default 7).
 
 ## Commands
 
@@ -66,15 +99,14 @@ All from the project root. Postgres must be running; the server connects to
 `postgres://postgres:researchgate@localhost:5432/researchgate` unless `DATABASE_URL` says otherwise.
 
 ```bash
-npm run dev                       # research server (:8100) + web app (:5174)
+npm run dev                       # research server (:8100) + web app (127.0.0.1:8000/research-gate/)
 npm test                          # both suites (corpus-core/, server/); server tests use PGlite
 npm run typecheck                 # every workspace
 npm run server:migrate            # apply new migrations (dev does not auto-migrate; Docker does)
 npm run corpus:migrate            # load quran.db into Postgres (~20 s), then verify
 npm run corpus:parity -- --quick  # prove Postgres answers exactly as quran.db
-npm start                         # build the app and preview it on :8000
-npm run electron:dev              # the desktop app
-npm run desktop:dist              # desktop installers → dist-desktop/
+npm start                         # build the app and preview it at the same address (not beside dev)
+npm run electron:dev              # the desktop window (it cannot sign in yet, see DESKTOP.md)
 npm run mcp                       # the MCP over stdio
 ```
 
@@ -84,8 +116,8 @@ First time on a machine:
 npm install
 npm run server:migrate
 npm run corpus:migrate
-npm run bootstrap -w @alsiraat/server -- you@example.org "Your Name"     # the first maintainer
-npm run set-password -w @alsiraat/server -- you@example.org 'a password'
+npm run dev                                                # then sign in once at the app's address
+npm run bootstrap -w @alsiraat/server -- you@example.org   # that signed-in account becomes the first maintainer
 ```
 
 ## Where to read more
@@ -207,7 +239,7 @@ Keep **symmetry and alignment** the default in every screen. This is a standing 
 ### Build what people already know
 
 The app is for the general public. For anything that exists in ordinary web apps (accounts,
-sign-in, settings, profiles, invites) **use the conventional pattern**. Novelty belongs in the
+settings, profiles, tokens) **use the conventional pattern**. Novelty belongs in the
 research surfaces (the board, trails, the mushaf), never in the plumbing.
 
 - **Account panels** look the way account panels look: avatar (initials fallback) + name + role
@@ -216,7 +248,7 @@ research surfaces (the board, trails, the mushaf), never in the plumbing.
   input only when editing, with explicit Save/Cancel (Enter saves, Esc cancels).
 - **Labels above controls**, controls full-width in a panel, all sharing **one left edge**.
 - **One primary action per section** (`.ctl.primary`, filled), everything else secondary.
-  Alternative paths ("Have an invite code?") read as a sentence with a link, not a rival button.
+  Alternative paths ("Manage your sign-in") read as a sentence with a link, not a rival button.
 - **A screen does one job.** Home is a workbench: what you were reading and what you have in
   flight. Configuration lives in **Settings**, behind the gear in the top bar. If a card doesn't
   answer the screen's question, it belongs somewhere else.

@@ -8,10 +8,10 @@ import {
 import type { Script, ExprTerm } from "../api/types";
 import { archive, researchWriteCount } from "../persistence/db";
 
-export type Tab = "home" | "read" | "search" | "investigate" | "vault" | "roots" | "motifs" | "compare" | "diverge" | "links" | "mylinks" | "spellings" | "rules" | "characters" | "dialogue" | "supplications" | "frame" | "admin" | "guide";
+export type Tab = "home" | "read" | "search" | "investigate" | "vault" | "roots" | "motifs" | "compare" | "diverge" | "links" | "mylinks" | "spellings" | "readings" | "rules" | "characters" | "dialogue" | "supplications" | "frame" | "admin" | "guide";
 
 /** The parts of an āyah's Links panel (components/reader/LinksPanel.tsx). */
-export type LinksTab = "links" | "speakers" | "characters" | "pronouns";
+export type LinksTab = "links" | "speakers" | "characters" | "pronouns" | "readings";
 
 export interface ReadingState {
   surahId: number;
@@ -68,6 +68,10 @@ export interface AppState {
   exprMode: "verbatim" | "roots";
   /** a query handed to the Search screen (e.g. from the command palette) */
   searchQuery: string | null;
+  /** a root handed to the Readings screen as its filter (from a root's page) */
+  readingsRoot: string | null;
+  /** the transmitter the reader's Readings tab reads each āyah as (session-only); null = Ḥafṣ, the text itself */
+  readAs: number | null;
   /** the one character or rule that is open on its screen (#/characters/<id>, #/rules/<id>);
    *  null = the screen's list */
   openItemId: string | null;
@@ -84,7 +88,7 @@ export interface AppState {
 export const SCREEN_LABEL: Partial<Record<Tab, string>> = {
   search: "Search", investigate: "Investigate", vault: "Vault", roots: "Roots", motifs: "Motifs",
   compare: "Compare", diverge: "Where I stand apart", links: "Rare links", mylinks: "My links",
-  spellings: "Spellings", rules: "Rule checks", characters: "Characters", dialogue: "Dialogue",
+  spellings: "Spellings", readings: "Readings", rules: "Rule checks", characters: "Characters", dialogue: "Dialogue",
   supplications: "Supplications", frame: "Opening and close",
 };
 
@@ -142,6 +146,9 @@ export type Action =
   | { type: "clearExpr" }
   | { type: "setExprMode"; mode: "verbatim" | "roots" }
   | { type: "setSearchQuery"; query: string | null }
+  /** open the Readings screen, filtered by this root (null: just take the handed root back) */
+  | { type: "openReadings"; root: string | null }
+  | { type: "setReadAs"; transmitter: number | null }
   | { type: "clearJump" }
   | { type: "hydratePrefs"; reading: Partial<ReadingState> };
 
@@ -175,6 +182,8 @@ const initialState: AppState = {
   expr: [],
   exprMode: "verbatim",
   searchQuery: null,
+  readingsRoot: null,
+  readAs: null,
   openItemId: itemFromHash(),
   returnTo: null,
   screenEpoch: 0,
@@ -337,6 +346,10 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, expr: state.expr.filter((t) => t.surface !== action.surface) };
     case "clearExpr":
       return { ...state, expr: [] };
+    case "openReadings":
+      return action.root ? { ...state, readingsRoot: action.root, tab: "readings", openItemId: null, returnTo: null } : { ...state, readingsRoot: null };
+    case "setReadAs":
+      return { ...state, readAs: action.transmitter };
     case "setSearchQuery":
       return { ...state, searchQuery: action.query };
     case "setExprMode":
@@ -362,7 +375,7 @@ export function tabFromHash(): Tab {
   // the first part names the screen; the Read tab may carry a place after it
   const h = typeof window !== "undefined" ? (window.location.hash.replace(/^#\/?/, "").split("/")[0] ?? "") : "";
   return h === "read" || h === "search" || h === "investigate" || h === "vault" || h === "diverge" ||
-    h === "roots" || h === "motifs" || h === "compare" || h === "links" || h === "mylinks" || h === "spellings" || h === "rules" || h === "characters" || h === "dialogue" || h === "supplications" || h === "frame" || h === "admin" || h === "guide"
+    h === "roots" || h === "motifs" || h === "compare" || h === "links" || h === "mylinks" || h === "spellings" || h === "readings" || h === "rules" || h === "characters" || h === "dialogue" || h === "supplications" || h === "frame" || h === "admin" || h === "guide"
     ? h
     : "home";
 }

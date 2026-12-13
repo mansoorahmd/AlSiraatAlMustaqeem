@@ -2,8 +2,9 @@
 # for {$DOMAIN} by itself — the DNS A/AAAA record must point at this machine first.
 #
 # The web app (built into this image, deploy/web.Dockerfile) is served from the same address: a
-# path that is one of its files (/, /index.html, /assets/…) is the app; everything else goes to
-# the research server. The app routes with #hashes, so it has no paths of its own to clash.
+# path that is one of its files (/, /index.html, /assets/…) is the app, and so is /callback, where
+# the MQ SSO returns after sign-in (the app's own page, not a file). Everything else goes to the
+# research server.
 {$DOMAIN} {
 	encode zstd gzip
 	header {
@@ -14,6 +15,17 @@
 	# requests are small JSON
 	request_body {
 		max_size 5MB
+	}
+
+	# the SSO's redirect URI: the app finishes the sign-in there
+	@callback path /callback /callback/
+	handle @callback {
+		root * /srv/app
+		header Cache-Control "no-cache"
+		# the code and state in the query belong to the app only
+		header Referrer-Policy "no-referrer"
+		rewrite * /index.html
+		file_server
 	}
 
 	@app file {

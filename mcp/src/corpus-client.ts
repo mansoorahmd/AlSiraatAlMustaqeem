@@ -28,6 +28,7 @@ import type { AyahDiff, WordingCheck } from "../../corpus-core/src/wording.js";
 import type { RootSpread } from "../../corpus-core/src/spread.js";
 import type { SupplicationOpening, Supplications } from "../../corpus-core/src/supplications.js";
 import type { SurahFrame } from "../../corpus-core/src/frame.js";
+import type { AyahAs, AyahReadings, ReadingList, ReadingListQuery, ReadingSummary } from "../../corpus-core/src/readings.js";
 import { speechOpeners, ayahPronouns } from "../../corpus-core/src/voices.js";
 import { rootSpread } from "../../corpus-core/src/spread.js";
 import { supplications } from "../../corpus-core/src/supplications.js";
@@ -89,6 +90,14 @@ export interface CorpusReads {
     supplications(opening?: SupplicationOpening): Promise<Supplications>;
     surahFrame(chapter: number, n?: number): Promise<SurahFrame | null>;
   };
+  /** the variant readings (qirāʾāt): an āyah's, the list, the counts; null where the āyah is not found */
+  readings: {
+    verse(key: string, pos?: number): Promise<AyahReadings | null>;
+    list(q: ReadingListQuery): Promise<ReadingList>;
+    summary(): Promise<ReadingSummary>;
+    /** one āyah as one transmitter reads it (printed, reconstructed, or for Ḥafṣ our text) */
+    verseAs(key: string, transmitter: number): Promise<AyahAs | null>;
+  };
 }
 
 /** The local corpus: the services themselves. */
@@ -110,6 +119,12 @@ export function localReads(svc: CorpusServices): CorpusReads {
       spread: (roots) => rootSpread(svc.corpus, roots),
       supplications: (opening) => supplications(svc.corpus, opening),
       surahFrame: (ch, n) => surahFrame(svc.corpus, ch, n),
+    },
+    readings: {
+      verse: (key, pos) => svc.readings.verse(key, pos),
+      list: (q) => svc.readings.list(q),
+      summary: () => svc.readings.summary(),
+      verseAs: (key, t) => svc.readings.verseAs(key, t),
     },
   };
 }
@@ -153,6 +168,9 @@ export function remoteReads(base: string, token?: string, fetchImpl: Fetch = fet
       throw new CorpusAccessError(`${base} doesn't serve the corpus (${path} → 404). Check REMOTE_URL, or set MQ_CORPUS=local.`);
     }
     if (res.status === 401) {
+      // a real token, paused because its owner hasn't signed in to the app lately: say so
+      const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
+      if (body.code === "sso_stale" && body.detail) throw new CorpusAccessError(body.detail);
       throw new CorpusAccessError(token
         ? "The research server didn't accept this MCP's token — it may be revoked. Create a new one in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN."
         : "Reading the corpus needs a sign-in. Create a token in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN in this MCP's config.");
@@ -233,6 +251,19 @@ export function remoteReads(base: string, token?: string, fetchImpl: Fetch = fet
       }),
       supplications: (opening) => call(`/supplications${qs({ opening })}`, { total: 0, ayahs: 0, openings: [], items: [] }),
       surahFrame: (ch, n) => call(`/chapters/${ch}/frame${qs({ n })}`, null),
+    },
+    readings: {
+      verse: (key, pos) => call(`/verses/${k(key)}/readings${qs({ pos })}`, null),
+      list: (q) => call(`/readings${qs({
+        kind: q.kinds?.length ? q.kinds.join(",") : undefined, effect: q.effects?.length ? q.effects.join(",") : undefined,
+        transmitter: q.transmitters?.length ? q.transmitters.join(",") : undefined, root: q.root, chapter: q.chapter, q: q.q,
+        pronunciation: q.pronunciation ? 1 : undefined, limit: q.limit, offset: q.offset,
+      })}`, { status: null, total: 0, hidden: 0, offset: 0, limit: 0, items: [], counts: { kinds: [], effects: [], transmitters: [] } }),
+      summary: () => call("/readings/summary", {
+        status: null, built: null, sources: null, reconstructionCheck: null, quranComCheck: null, total: 0, pronunciation: 0, transmitters: [], kinds: [], effects: [], effectBy: [], chapters: [],
+        unconfirmed: { readings: [], ayahAs: [] },
+      }),
+      verseAs: (key, t) => call(`/verses/${k(key)}/readings/as/${t}`, null),
     },
   };
 }

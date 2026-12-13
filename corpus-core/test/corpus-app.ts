@@ -17,6 +17,7 @@ import { linkRoutes } from "../src/routes/links.js";
 import { constructionRoutes } from "../src/routes/constructions.js";
 import { toolRoutes } from "../src/routes/tools.js";
 import { corpusRoutes } from "../src/routes/corpus.js";
+import { readingRoutes } from "../src/routes/readings.js";
 
 const QURAN = process.env.QF_QURAN_DB ?? resolve(import.meta.dirname, "..", "..", "quran.db");
 
@@ -28,7 +29,7 @@ export const corpusServices = (): CorpusServices =>
 export function corpusTestApp(): Hono {
   const svc = corpusServices();
   const v1 = new Hono();
-  for (const r of [contentRoutes(svc), rootRoutes(svc), similarityRoutes(svc), echoRoutes(svc), linkRoutes(svc), constructionRoutes(svc), toolRoutes(svc), corpusRoutes(svc)]) {
+  for (const r of [contentRoutes(svc), rootRoutes(svc), similarityRoutes(svc), echoRoutes(svc), linkRoutes(svc), constructionRoutes(svc), toolRoutes(svc), corpusRoutes(svc), readingRoutes(svc)]) {
     v1.route("/", r);
   }
   const app = new Hono();

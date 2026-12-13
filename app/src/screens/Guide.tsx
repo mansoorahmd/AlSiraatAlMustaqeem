@@ -65,39 +65,34 @@ export function Guide() {
           <p>Two things decide what you can do, and they don't depend on each other:</p>
           <ul>
             <li><strong>Your role</strong> — what you may <em>do</em>: publish, review, run the system.
-              Everyone starts as a <em>Reader</em>.</li>
+              Everyone starts as a <em>Student</em>.</li>
             <li><strong>Your plan</strong> — which <em>features</em> you may use. Everyone starts on
               <em> Free</em>, which covers reading and studying the Book.</li>
           </ul>
           <p>Your own research — notes, indications, cases — is private to your account. Nothing is shared
             unless you publish it.</p>
-          {me ? (
+          {me && (
             <p className="guide-you">You're signed in as <strong>{me.displayName || me.email}</strong> —
               role <strong>{me.roleLabel || me.role}</strong>, plan <strong>{me.planLabel || me.plan}</strong>.
               Anything marked <PlanLock feature="notes" /> in this guide isn't in your plan yet.</p>
-          ) : (
-            <p className="guide-you">You aren't signed in. Reading needs a free account — the next chapter
-              shows how.</p>
           )}
         </>
       ),
     },
     {
-      id: "account", title: "Your account", blurb: "Sign up, sign in, upgrade",
+      id: "account", title: "Your account", blurb: "Signing in, your name, upgrades",
       body: () => (
         <>
-          <p>Open the account panel from <strong>Sign in</strong> (or your initials) at the top right.</p>
-          <ol>
-            <li><strong>Create an account</strong> — choose <em>New here? Create an account</em>, then give your
-              email, a password (10 characters or more), your date of birth (your age is worked out from it),
-              your region, and — if you wish — your gender. You're signed in straight away.</li>
-            <li><strong>Sign in</strong> next time with the same email and password. Forgotten it? Type your
-              email and choose <em>Email me a reset link</em>.</li>
-            <li><strong>Have an invite code?</strong> Choose <em>Use it</em> — an invite can bring you in at a
-              higher role.</li>
-          </ol>
-          <p>New accounts are <strong>Reader</strong> on the <strong>Free</strong> plan. A maintainer can move
-            you to Pro (there's no online payment yet) or give you a higher role.</p>
+          <p>You sign in through the <strong>MQ SSO</strong>, the sign-in the MQ apps share. The first
+            time, choose <em>Register</em> on its page: give your name and email, verify the email from the
+            message it sends (check your spam folder), and set up an authenticator app. After that, signing
+            in asks for the app's code.</p>
+          <p>Your account here is made the first time you sign in, as <strong>Student</strong> on the
+            <strong> Free</strong> plan. A maintainer can give you a higher role, or move you to Pro (there's
+            no online payment yet).</p>
+          <p>The account panel opens from your initials at the top right. It shows your name (the pencil
+            changes it), your role and your email; <em>Manage your sign-in</em> opens the MQ SSO's page for
+            your password and authenticator. <em>Sign out</em> is at its end.</p>
         </>
       ),
       showMe: { label: "Open the account panel", run: openAccount },
@@ -173,7 +168,7 @@ export function Guide() {
     },
     {
       id: "tools", title: "Search and study tools", blurb: "Search, links, echoes, the lens, compare",
-      features: ["search", "echoes", "similar", "linkages", "lens", "links", "speakers", "compare"],
+      features: ["search", "echoes", "similar", "linkages", "lens", "links", "speakers", "compare", "readings"],
       body: () => (
         <>
           <ul>
@@ -219,6 +214,15 @@ export function Guide() {
               with and without ٱل. Where a word is written both ة and ت, its places with a pronoun attached are
               shown apart, because ت is always written there. Order the list by most places or by the
               alphabet. <em>Check as a rule</em> under a spelling lists exactly the places shown for it.</li>
+            <li><strong>Readings</strong> — <em>Study → Readings</em> lists where the seven readers' fourteen
+              transmitters read a word otherwise than our Ḥafṣ text: our word beside the reading, the kind of
+              difference (letters, vowels, a long ā, a hamza more or less), who reads it, and what a lookup in the
+              Book found for the reading's word (the same lemma, another lemma of the root, another root, or
+              nothing): a pointer to look at, not a meaning. Readings that differ only in pronunciation are hidden
+              until you show them. Filter by kind, by what was found, by transmitter, by root or by sūrah; tap a
+              place to read the āyah with its readings open. In the reader the same list for one āyah is the
+              <em> Readings</em> tab of its <K>⇄</K> Links panel, and a root's page says how many readings touch
+              the root. The readings are a draft, still under review.</li>
             <li><strong>Supplications</strong> — <em>Study → Supplications</em> lists every place the Lord is
               addressed with رَبَّنَا, رَبِّ or ٱللَّهُمَّ. It shows where the address is written; whether a place
               is a supplication is yours to say. <em>Check wording</em> in Search sets a duʿā' of your own
@@ -408,16 +412,15 @@ export function Guide() {
           <ul>
             <li><strong>People</strong> — everyone with their role, plan, region, age and join date. Choose
               <em> Change</em> to move someone to Pro (optionally for a number of days) or to another role.
-              New sign-ups arrive as Reader · Free.</li>
+              People appear the first time they sign in, as Student · Free.</li>
             <li><strong>What each plan may use</strong> — every feature in its group. Set one feature, or a whole
               group at once, to <em>Anyone</em>, <em>Any signed-in account</em> or a plan. A locked tool is refused;
               locked personal features turn read-only.</li>
             <li><strong>Plan tiers</strong> — add plans such as <em>Scholar</em> between Free and Pro; they
               appear as choices everywhere.</li>
-            <li><strong>Roles</strong> — add, rename or reorder learner roles between Reader and Moderator, and
+            <li><strong>Roles</strong> — add, rename or reorder learner roles between Student and Moderator, and
               choose which role may publish.</li>
             <li><strong>Translations & dictionaries</strong> — lock a single one to a higher plan.</li>
-            <li><strong>Invites</strong> — in your account panel: an invite code brings someone in at a role you choose.</li>
           </ul>
         </>
       ),

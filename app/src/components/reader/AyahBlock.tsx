@@ -15,6 +15,7 @@ import { PlanLock } from "../PlanLock";
 import { NotesPanel } from "./NotesPanel";
 import { EchoPanel } from "./EchoPanel";
 import { LinksPanel, type LinkLight } from "./LinksPanel";
+import { tokenizeVerse } from "./format";
 import type { SavedLink } from "../../persistence/types";
 import type { FocusReason, FocusBase } from "./focus";
 import type { NoteRecord, HighlightRange } from "../../persistence/types";
@@ -401,6 +402,7 @@ export const AyahBlock = memo(function AyahBlock({
         <LinksPanel
           verseKey={verse.verse_key}
           words={words}
+          textWords={tokenizeVerse(text).filter((t) => t.position !== null).length}
           saved={links}
           canLens={canLens}
           onLight={setLinkLight}

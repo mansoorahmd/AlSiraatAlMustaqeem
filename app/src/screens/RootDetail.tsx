@@ -61,6 +61,12 @@ export function RootDetail({ rootBuckwalter, rootArabic, onBack, onOpenRoot }: P
   const addToCompare = useAddToCompare();
 
   const detail = useAsync(() => api.root(rootBuckwalter), [rootBuckwalter]);
+  // how many variant readings (pronunciation-only ones aside) fall on a word of this root
+  const canReadings = useFeature("readings");
+  const readingsHere = useAsync(
+    async () => (canReadings ? (await api.readings({ root: rootBuckwalter, limit: 1 })).total : 0),
+    [rootBuckwalter, canReadings],
+  );
   // every occurrence is the Follow root tool; the company a root keeps is Where roots meet
   const canOcc = useFeature("follow-root");
   const canLinks = useFeature("linkages");
@@ -218,6 +224,17 @@ export function RootDetail({ rootBuckwalter, rootArabic, onBack, onOpenRoot }: P
               ))}
             </div>
           </section>
+        )}
+
+        {(readingsHere.data ?? 0) > 0 && (
+          <p className="root-readings">
+            <button
+              className="sp-link"
+              title="Open Readings, filtered by this root"
+              onClick={() => dispatch({ type: "openReadings", root: rootArabic })}
+            >{readingsHere.data!.toLocaleString()} {readingsHere.data === 1 ? "reading touches" : "readings touch"} this root</button>
+            {" "}<span className="root-readings-note">(the seven readers' readings that differ from Ḥafṣ; a draft)</span>
+          </p>
         )}
 
         {/* occurrences — grouped by form; click a verse to read it */}

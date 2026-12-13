@@ -108,6 +108,58 @@ export function loadKfgqpc(T) {
   return streams;
 }
 
+// ── quran.com's qirāʾāt data (Quran Foundation API), a third witness ─────────
+// Read from the raw files the kit archived (quran-db-kit/data/qiraat/matrix/by_chapter/<n>.json);
+// the kit's Python is not needed. A juncture is one place where it lists readings that differ; each
+// reading is attributed to readers and to single transmitters. A transmitter reads the reading
+// attributed to him, else the one attributed to his reader (the kit's rule, qiraat_sync.py).
+// Its Arabic is typed by hand: often a phrase with a word of context or an ellipsis, in plain
+// spelling, with marks left off. It is only ever compared loosely (see the build script).
+export const QF = "quran-db-kit/data/qiraat";
+// its transmitter id → [its reader id, its name without marks, the index of ours in TRANSMITTERS]
+const QF_TRANSMITTERS = {
+  3: [7, "qalun", 0], 4: [7, "warsh", 1], 5: [8, "al-bazzi", 2], 6: [8, "qunbul", 3], 7: [9, "ad-duri", 4], 8: [9, "as-susi", 5],
+  9: [1, "hisham", 6], 10: [1, "ibn dhakwan", 7], 2: [5, "shubah", 8], 1: [5, "hafs", 9], 12: [2, "khallad", 10], 11: [2, "khalaf", 11],
+  13: [4, "ad-duri", 12], 14: [4, "abu al-harith", 13],
+};
+const plainName = (s) => String(s).normalize("NFD").replace(/[^A-Za-z -]/g, "").toLowerCase();
+/** A reading's text as words: split on spaces, ellipses, dots, dashes and slashes; only tokens with a letter. */
+export const qfTokens = (text) => String(text ?? "").replace(/ /g, " ").split(/[\s…./\\-]+/).filter((t) => LETTER.test(base(t)));
+export function loadQuranCom(dir = QF) {
+  const manifest = JSON.parse(readFileSync(`${dir}/manifest.json`, "utf8"));
+  const junctures = [];
+  let checked = false;
+  for (let c = 1; c <= 114; c++) {
+    const doc = JSON.parse(readFileSync(`${dir}/matrix/by_chapter/${c}.json`, "utf8"));
+    if (!checked) {
+      // the ids are theirs: the fourteen must be who the table above says, or nothing is compared
+      const seen = new Map(doc.transmitters.map((t) => [t.id, t]));
+      for (const [id, [reader, name]] of Object.entries(QF_TRANSMITTERS)) {
+        const t = seen.get(+id);
+        if (!t || t.reader_id !== reader || plainName(t.name) !== name) throw new Error(`quran.com transmitter ${id} is not ${name} of reader ${reader}: ${JSON.stringify(t ?? null)}`);
+      }
+      checked = true;
+    }
+    for (const j of doc.junctures) {
+      const positions = [];
+      if (j.word_position != null) for (let p = j.start_word_position ?? j.word_position; p <= (j.end_word_position ?? j.word_position); p++) positions.push(p);
+      const readings = j.readings.map((r) => ({ id: r.id, text: r.text_uthmani ?? r.text ?? "", tokens: qfTokens(r.text_uthmani ?? r.text), cells: r.matrix?.cells ?? [] }));
+      const byT = new Map(), others = new Map();   // ours (the fourteen) / theirs beyond the seven → reading id (null: none, or more than one)
+      const readingOf = (tid, reader) => {
+        const own = readings.filter((r) => r.cells.some((x) => x.type === "transmitter" && x.transmitter_id === tid));
+        const got = own.length ? own : readings.filter((r) => r.cells.some((x) => x.type === "reader" && x.reader_id === reader));
+        return got.length === 1 ? got[0].id : null;
+      };
+      for (const t of doc.transmitters) {
+        const mine = QF_TRANSMITTERS[t.id];
+        if (mine) byT.set(TRANSMITTERS[mine[2]], readingOf(t.id, t.reader_id)); else others.set(t.name, readingOf(t.id, t.reader_id));
+      }
+      junctures.push({ id: j.id, key: j.verse_key, category: j.category ?? null, positions, text: j.text ?? null, readings: readings.map(({ cells, ...r }) => r), byT, others });
+    }
+  }
+  return { junctures, downloaded: manifest.downloaded_at ?? null, source: manifest.source ?? null };
+}
+
 // ── the strict notation ─────────────────────────────────────────────────────
 // Every text is mapped to one notation: a word is a list of units {c, m}, one per letter that is
 // written or read (a hamza is always its own unit ء after its seat; a dagger alif, small waw, small
@@ -515,7 +567,7 @@ const LONG_OF = { "ā": "ا", "ī": "ي", "ū": "و", "ē": "ا" };
 const shortOf = (v) => ({ "ā": "a", "ī": "i", "ū": "u", "ē": "e" })[v] ?? v;
 const isLong = (v) => /[āīūē]/.test(v);
 function hamzaLetter(v, first, afterLong = false) {
-  if (first) return shortOf(v) === "i" ? "إ" : "أ";
+  if (first) return v === "ā" ? "ء" : shortOf(v) === "i" ? "إ" : "أ";
   if (afterLong) return "ء";                       // after a long vowel the hamza stands alone (نَبِىٓءٍ)
   return shortOf(v) === "i" ? "ئ" : shortOf(v) === "u" ? "ؤ" : "ء";
 }
@@ -647,7 +699,7 @@ function convertWord(hafsArabic, refTranslit, varTranslit) {
       const tanV = tanR && nextOp && nextOp.t === "m" && map[nextOp.i]?.tanwin;
       if (r.v !== v.v || tanR !== !!tanV) {
         setVowel(cl, v.v, { tanwin: !!tanV });
-        if (v.c === "ʾ" && /[أإ]/.test(cl.b)) cl.b = shortOf(v.v) === "i" ? "إ" : "أ";
+        if (v.c === "ʾ" && /[أإ]/.test(cl.b)) cl.b = v.v === "ā" && op.j === 0 ? "ء" : shortOf(v.v) === "i" ? "إ" : "أ";
         if (tanR && !tanV && !V[op.j + 1]) { /* tanwin dropped and nothing follows */ }
         // the long vowel: written as a letter after, or as a small letter on this one
         const wasLong = isLong(r.v), nowLong = isLong(v.v);
@@ -706,13 +758,93 @@ function convertWord(hafsArabic, refTranslit, varTranslit) {
         used.add(nx); anchor = nx;
         continue;
       }
+      if (v.c === "ʾ" && !v.soft && v.v && nx < out.length && !used.has(nx) && !out[nx].del && out[nx].b === "ٱ") {
+        const cl = out[nx];
+        cl.b = hamzaLetter(v.v, op.j === 0, isLong(V[op.j - 1]?.v ?? "")); cl.m = "";
+        setVowel(cl, v.v);
+        if (isLong(v.v)) cl.after.push({ b: LONG_OF[v.v], m: "" });
+        used.add(nx); anchor = nx;
+        continue;
+      }
       const add = build(v, op.j === 0, false, isLong(V[op.j - 1]?.v ?? ""));
       if (anchor < 0) head.push(...add); else out[anchor].after.push(...add);
     }
   }
   let s = head.map((x) => x.b + x.m).join("");
   for (const c of out) { if (!c.del) s += c.b + c.m; for (const x of c.after) s += x.b + x.m; }
+  s = s.replace(/(?<=َ)ا(?=[ءأإؤئ]|ـٔ)/g, "آ");
   return { arabic: s.normalize("NFC"), cost: al.cost };
+}
+
+// ── is a converted word plausible? ──────────────────────────────────────────
+// A word made from a transliteration is shown only when (1) its letters line up with that
+// transliteration again, letter for letter, and (2) it has no shape that no printed text has:
+// two vowels on one letter, a doubling with a sukun, a dagger alif under another vowel, a mark
+// with no letter or a word opening on a sukun, and, around an alif or a hamza, a pair of
+// neighbouring letters (with their marks) found nowhere in our text or the Complex's seven texts
+// (أَا for ʾā, اا, a hamza on the wrong seat). `attested` is made by attestedShapes().
+const SHAPE_BASE = (b) => (/[اٱآأإؤئءىوي]/.test(b) ? b : "C");
+function shapeMarks(m) {
+  let s = "";
+  if (/َ/.test(m)) s += "a"; if (/ُ/.test(m)) s += "u"; if (/ِ/.test(m)) s += "i";
+  if (/[ًࣰٗ]/.test(m)) s += "A"; if (/[ٌࣱٞ]/.test(m)) s += "U"; if (/[ٍࣲٖ]/.test(m)) s += "I";
+  if (/ّ/.test(m)) s += "s"; if (/[ْۡ]/.test(m)) s += "o"; if (/[ٕٔ]/.test(m)) s += "h";
+  if (/[۪ٜ]/.test(m)) s += "e"; if (/[۬۫]/.test(m)) s += "d"; if (/ٰ/.test(m)) s += "g"; if (/[ٓۤ]/.test(m)) s += "m";
+  return s;
+}
+const shapeOf = (c) => SHAPE_BASE(c.b) + shapeMarks(c.m);
+const shapesOfWord = (w) => clustersOf(w.replace(/[ۖ-ۛ]/g, "")).filter((c) => c.b !== "ـ" || /[ٕٔ]/.test(c.m)).map((c) => (c.b === "ـ" ? "ـ" + shapeMarks(c.m) : shapeOf(c)));
+export function attestedShapes(texts) {
+  const att = new Set();
+  for (const t of texts) for (const w of String(t).split(/s+/)) {
+    const k = shapesOfWord(w);
+    k.forEach((x, i) => att.add((i === 0 ? "^" : k[i - 1]) + "|" + x));
+    if (k.length) att.add(k[k.length - 1] + "|$");
+  }
+  return att;
+}
+const HAMZA_OR_ALIF = /^(?:[اٱآأإؤئء]|ـ)/;
+// Our text's own spelling of a long vowel before a hamza: the long letter takes the madda (ىٓ, وٓ, آ)
+// and a hamza inside the word after it sits on a seat (ـِٔ, ـَٔ). Tried, in that order, on a word
+// whose shape is not attested; kept only when every shape of the result is attested.
+const RESPELL = [
+  (s) => s.replace(/(?<=[ًٌٍَُِ])ي(?=[ءأإؤئ]|ـٔ)/g, "ىٓ").replace(/(?<=[ُ])و(?=[ءأإؤئ]|ـٔ)/g, "وٓ").replace(/(?<=َ)ا(?=[ءأإؤئ]|ـٔ)/g, "آ"),
+  (s) => RESPELL[0](s).replace(/(?<=[ىوا]ٓ)ء([َُِ])(?=[ء-ي])/g, "ـ$1ٔ").replace(/(?<=[ىوا]ٓ)[ئإ]([ِ])(?=[ء-ي])/g, "ـ$1ٔ").replace(/(?<=[ىوا]ٓ)[أؤ]([َُ])(?=[ء-ي])/g, "ـ$1ٔ"),
+];
+/** The word, or our text's spelling of it, when it is plausible: { arabic, respelt } | { reason } */
+export function plausible(arabic, varTranslit, attested) {
+  const first = checkConversion(arabic, varTranslit, attested);
+  if (!first) return { arabic, respelt: false };
+  if (first.startsWith("a shape")) for (const f of RESPELL) {
+    const s = f(arabic).normalize("NFC");
+    if (s !== arabic && !checkConversion(s, varTranslit, attested)) return { arabic: s, respelt: true };
+  }
+  return { reason: first };
+}
+
+/** null when the word is plausible, else what is wrong with it */
+export function checkConversion(arabic, varTranslit, attested) {
+  const V = parseTranslit(varTranslit);
+  const cls = clustersOf(arabic);
+  const al = V && alignTranslit(V, cls);
+  if (!al || al.cost >= 1) return "its letters do not line up with the transliteration";
+  for (const w of arabic.split(/\s+/)) {
+    const cs = clustersOf(w);
+    if (!cs.length) continue;
+    if (!isBase(cs[0].b)) return "a mark with no letter";
+    for (const c of cs) {
+      if ((c.m.match(/[َُِ]/g) ?? []).length > 1) return "two vowels on one letter";
+      if (/ّ/.test(c.m) && /[ْۡ]/.test(c.m)) return "a doubling with a sukun";
+      if (/ٰ/.test(c.m) && /[ُِ]/.test(c.m)) return "a dagger alif under another vowel";
+    }
+    if (/[ْۡ]/.test(cs[0].m)) return "a word opening on a sukun";
+    const k = shapesOfWord(w);
+    for (let i = 0; i < k.length; i++) {
+      const a = i === 0 ? "^" : k[i - 1], b = k[i];
+      if ((HAMZA_OR_ALIF.test(a) || HAMZA_OR_ALIF.test(b)) && !attested.has(a + "|" + b)) return `a shape no printed text has (${a} then ${b})`;
+    }
+  }
+  return null;
 }
 
 // ── what a transliteration difference is, read from the transliteration alone ─

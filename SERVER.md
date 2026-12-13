@@ -12,23 +12,23 @@ say what you may use and read**, and every published result is seen only by its 
 
 ## What's built
 
-- **Schema** — `migrations/` is the source of truth. `0001_init.sql` creates the community tables
-  (users, invites, claims, claim_versions, global_forms, dissents, submissions, submission_items,
-  reviews, redactions) with role/kind CHECKs and referential
-  integrity; `0002_auth.sql` adds Better Auth's `session` / `account` / `verification` tables;
-  later migrations add plans, resource rules, API tokens, the role ladder and audiences, the
-  research schema under row-level security, the sign-up profile and plan features.
+- **Schema** — `migrations/` is the source of truth. `0001_init.sql` creates the accounts and the
+  community tables (users, claims, claim_versions, global_forms, dissents, submissions,
+  submission_items, reviews, redactions) with referential integrity; later migrations add plans,
+  resource rules, API tokens, the role ladder and audiences, the research schema under row-level
+  security and plan features, and `0020_sso.sql` the SSO identity (`users.sso_sub`,
+  `users.sso_seen_at`).
 - **Migration runner** — `src/migrate.ts` (forward-only, tracked in `_migrations` by file name,
   idempotent), CLI `src/migrate-cli.ts`.
 - **Roles** — `src/roles.ts` (guards: `requireRole(min)`, `requireSession`; 401 unauthenticated,
   403 below the rung) and `src/role-ladder.ts` (the ladder as data, `requireFeature`, audiences).
   Hand-rolled, not a permissions library.
-- **Plans** — `src/plans.ts` (the tier ladder), `src/plan-features.ts` (the 27 plan features),
+- **Plans** — `src/plans.ts` (the tier ladder), `src/plan-features.ts` (the 28 plan features),
   `src/resource-access.ts` (the rules and their guards).
-- **Authentication** — `src/auth.ts`: Better Auth with email + password and the magic-link
-  plugin, mapped onto our snake_case `users` table, year-long sessions.
-- **Registration** — open sign-up (`src/signup.ts`: a free reader) and invites (`src/invites.ts`:
-  issue / redeem, single-use, expiring, carrying a role).
+- **Authentication** — the MQ SSO (Keycloak). `src/oidc.ts` verifies its access tokens,
+  `src/identity.ts` finds or makes the account for one, `src/session.ts` resolves every request's
+  caller (an SSO token or a personal API token). `src/accounts.ts` holds what an account is: its
+  principal, plan and display name.
 - **Research** — `src/research/` (below). **Corpus** — `src/corpus/` (below).
   **Community** — `src/submissions.ts`, `src/claims.ts`, `src/ids.ts`.
 - **Hosted MCP** — `src/mcp-http.ts` (`MCP.md`).
@@ -36,37 +36,37 @@ say what you may use and read**, and every published result is seen only by its 
 
 ### The division of labour
 
-"Buy authentication, build authorization." Better Auth owns **authentication** — identity,
-sessions, password hashing, magic-link tokens. Our own code owns **authorization** (`users.role`,
-the plan); those are never declared to Better Auth, and the session middleware reads the role
-straight from the `users` table.
+The SSO owns **authentication**: registration, passwords, email verification, two-factor sign-in,
+sessions. Our own code owns **authorization** (`users.role`, the plan): a token says who someone
+is, and the session middleware reads what they may do straight from the `users` table, never from
+the token.
 
 ### How accounts are created
 
-Better Auth never creates a user (`disableSignUp: true`); our own code does, in two places:
+People register with the MQ SSO (this server has no sign-up or passwords of its own), and the
+app signs them in there (Authorization Code + PKCE, client `mq-research-gate`).
 
-1. **Open sign-up**, `POST /signup` (`src/signup.ts`): anyone, as a **reader on the free plan**,
-   with a profile (birth date, region), rate-limited per address.
-2. **An invite**, `POST /invites/redeem` (`src/invites.ts`): a valid, unexpired, unredeemed code
-   grants **the role carried by the invite** (never a role from the request; researcher when the
-   maintainer named none).
-
-A magic link only signs in an account that already exists; it never creates one.
+1. **First sign-in makes the account.** The first time a valid access token of a person reaches
+   the server, `src/identity.ts` makes their account, keyed by the token's `sub` (`users.sso_sub`):
+   a **student on the free plan**, named from the token's `name` (else `preferred_username`).
+   Nothing in the token grants a role or a plan. Later sign-ins find the same account by `sub` and
+   refresh its email copy when the SSO's changed (`users.email` is a copy, and not unique).
+2. **A token whose email isn't verified** (`email_verified` not true) is refused (403) and makes
+   no account.
+3. **Roles and plans** are given by a maintainer in the app (Admin → People), or `set-plan`.
+4. **The first maintainer** signs in to the app once (which makes their account a student), then
+   runs `bootstrap <email>` against the database (below). `bootstrap` only promotes an account
+   that already exists; with no account for the email it says to sign in first.
 
 ## Using it from the app
 
+The whole app is behind sign-in: an anonymous visit goes to the MQ SSO, and comes back signed in.
 The **account button in the top bar** opens the account panel (`app/src/components/AccountSheet.tsx`):
 
-- **Sign in** — email + password. No email transport needed.
-- **Create an account** — open sign-up: a free reader, with a profile (date of birth, region,
-  optional gender).
-- **Redeem an invite** — "Have an invite code?": enter your email, **choose a password**, paste
-  the code. That creates your account at the invite's role and signs you in.
-- **Email me a reset link** — forgotten passwords (below).
-- **Issue invites** (maintainer only) — pick a role, get a code to share (30 days, single use).
+- **Your name** — shown and editable (`POST /me/name`); the email is the SSO's.
 - **Connect an AI assistant** — mint a personal API token for the MCP (shown once, inside a
   ready-to-paste MCP config), see when each was last used, revoke any.
-- **Sign out.**
+- **Sign out** — ends the SSO session too.
 
 Maintainers also get an **Admin** tab in the top bar (see "Administering it" below).
 
@@ -97,55 +97,31 @@ The share control has three states, remembered in your research (`derived_submis
 | **Shared** | shared, unchanged since |
 | **Update** | edited since you shared — re-sharing chains to the previous submission via `supersedes`, so a moderator sees a replacement rather than two unrelated items |
 
-### Why passwords, not magic links
+### Why bearer tokens, not a cookie
 
-Magic link is still configured and works, but it needs an email transport to be useful, and on
-the **desktop** it's worse than that: a link opened from a mail client signs in the *system
-browser*, not the app. Passwords avoid both problems — the app posts credentials and gets a
-session cookie directly.
-
-Better Auth's own `POST /api/auth/sign-up/email` route is closed (403); the only callers of its
-`signUpEmail` are `/signup` (a free reader) and `/invites/redeem` (the invite's role).
-
-The desktop window loads `http://localhost:<port>` (not `127.0.0.1`) so it is *same-site* with
-the remote on `localhost:8100` — otherwise the browser refuses to send the `SameSite=Lax` session
-cookie and the app can never appear signed in.
-
-**Forgotten passwords** reset by email. In the app, Account → *Email me a reset link* calls
-`POST /api/auth/request-password-reset`; the email (`src/mailer.ts`, SMTP) carries a one-time link
-valid for an hour, which lands on this server's own **`/reset-password`** page (`src/reset-page.ts`;
-no referrer, no external assets, the token removed from the address bar). Setting the new password
-signs out every other device. The answer is the same whether or not the address has an account.
-With `EMAIL_TRANSPORT=console` the email is printed to the server log instead, and a maintainer can
-still run `set-password` (it hashes with Better Auth's own hasher and upserts the `account` row).
-
-**Across sites.** Deployed, the server is on its own https:// domain while the app runs on the
-reader's `localhost` — different sites — so over HTTPS the session cookie is issued
-`SameSite=None; Secure` (`crossSiteCookies`, `src/config.ts`), or the browser wouldn't send it.
+The app keeps the SSO's tokens itself (in `sessionStorage`, renewed silently) and sends the
+access token as `Authorization: Bearer …` on every request; the server verifies it every time and
+keeps no session of its own. So there is no cookie to scope, no `SameSite` across sites, and no
+CORS credentials: the app on `127.0.0.1:8000` and the deployed app on the server's own address
+call the server the same way, and so does the MCP with its own kind of bearer (below).
 
 ## Routes
 
 | Route | Who |
 |---|---|
-| `/api/auth/*` | Better Auth (sign-in, session, password reset); its own sign-up route is closed |
 | `GET /health` | public |
-| `GET /signed-in` | public — the magic-link landing page |
-| `GET /reset-password` | public — the password-reset page |
-| `POST /signup` | public — open sign-up: a free reader (rate-limited) |
-| `POST /invites` | maintainer |
-| `POST /invites/redeem` | public — the code *is* the credential |
-| `GET /me` | any signed-in user (id, role, plan, and `features`: what the account may use) |
+| `GET /me` | any signed-in user (id, email, display name, role, plan, and `features`: what the account may use) |
 | `POST /me/name` | any signed-in user (display name) |
 | `GET /me/tokens` · `POST /me/tokens` | a signed-in session — list / mint personal API tokens (minting needs plan feature `ai`) |
 | `DELETE /me/tokens/:id` | a signed-in session — revoke one of your own |
-| `POST /plan` | maintainer — grant/revoke a plan tier by email (the manual stand-in for billing) |
+| `POST /plan` | maintainer — grant/revoke a plan tier by email (the manual stand-in for billing); 409 when more than one account has that email |
 | `GET /plan-tiers` | public — the plan ladder (name, rank, label) |
 | `PUT /plan-tiers/:name` · `DELETE /plan-tiers/:name` | maintainer — edit the ladder |
 | `GET /plan-features` | public — the feature groups and every feature with its `minPlan` |
 | `GET /resource-access` | public — every rule `{kind, key, minPlan}` |
 | `PUT /resource-access/:kind/:key` | maintainer — `{minPlan: "<tier>" \| "free" \| null}` |
 | `DELETE /resource-access/:kind/:key` | maintainer — drop a per-item rule |
-| `GET /admin/users` | maintainer — every user with role, plan and profile |
+| `GET /admin/users` | maintainer — every user with email, name, role, plan and join date |
 | `PUT /admin/users/:id/role` | maintainer — `{role}`; won't demote the last maintainer |
 | `PUT /admin/users/:id/plan` | maintainer — `{plan, expiresInDays?}` |
 | `GET /admin/resources` | maintainer — every translation and lexicon with its rule, unfiltered |
@@ -161,12 +137,39 @@ reader's `localhost` — different sites — so over HTTPS the session cookie is
 | `GET /feature-access` · `PUT /feature-access/:feature` | public · maintainer — publishing's minimum role |
 | `/mcp` · `/mcp/:token` | the hosted MCP, with a personal API token (`MCP.md`) |
 
-**Signing in.** The app uses the Better Auth session cookie. A headless client — the MCP — uses a
-**personal API token** instead: `Authorization: Bearer mqrg_…`. Tokens are made in the app (Account →
-*Connect an AI assistant*), shown once, stored only as a SHA-256 hash, and revocable; a token reads
-as its user, roles and plan included (`src/api-tokens.ts`, `src/session.ts`). It can never publish
-(`/submissions`, `/claims`), review or establish, administer, or manage tokens: those need a signed-in
-session (`requireSession`, and `requireRole` for every staff rung). An AI assistant only suggests.
+**Signing in.** Every request carries `Authorization: Bearer …`, of one of two kinds
+(`src/session.ts`):
+
+- **The app** sends the MQ SSO's **access token**. The server checks it every time
+  (`src/oidc.ts`): signed by the issuer's keys (found through OIDC discovery, RS256), `iss` exactly
+  the configured issuer, not expired, `azp` = `mq-research-gate`, `typ` = `Bearer` (an ID token is
+  refused). `aud` is not checked. Such a request is a person (`via: "session"`).
+- **A headless client — the MCP** — sends a **personal API token**, `mqrg_…`. Tokens are made in
+  the app (Account → *Connect an AI assistant*), shown once, stored only as a SHA-256 hash, and
+  revocable; a token reads as its user, roles and plan included (`src/api-tokens.ts`). It can
+  never publish (`/submissions`, `/claims`), review or establish, administer, or manage tokens:
+  those need a person (`requireSession`, and `requireRole` for every staff rung). An AI assistant
+  only suggests.
+
+**An API token can't outlive the SSO account.** The server can't ask the SSO whether an account
+still exists, so it notes when it last saw each person's valid access token (`users.sso_seen_at`,
+written at most once an hour), and an API token is accepted only while that is within
+`SSO_RECHECK_DAYS` (7 by default). After that the token answers 401 `sso_stale`, telling the
+person to sign in to the app again, which revives it. Both ways a token arrives (the routes and
+the hosted MCP) ask the same function, `userForToken`.
+
+**The answers**, on every route, public ones included:
+
+| Request | Answer |
+|---|---|
+| no bearer | anonymous: a route that needs a sign-in answers 401 |
+| a bearer that isn't valid (expired, wrong issuer or client, an ID token, a revoked API token, …) | 401, `WWW-Authenticate: Bearer error="invalid_token"`, `{detail, code: "invalid_token"}`; the app renews its token once and retries, then signs out |
+| a valid SSO token whose email isn't verified | 403 `{detail, code: "email_unverified"}` |
+| an API token whose owner hasn't signed in for `SSO_RECHECK_DAYS` | 401 `{detail, code: "sso_stale"}` |
+
+**CORS.** The app's origins only (`CORS_ORIGINS`; by default `http://127.0.0.1:8000` and the
+server's own public address), no credentials, the `Authorization` and `Content-Type` headers
+allowed, `WWW-Authenticate` exposed, preflights cached for ten minutes.
 
 ## Access: roles say what you may do, plans say what you may use
 
@@ -174,7 +177,7 @@ Two axes, one question each:
 
 - **Role** — what you may **do** (`requireRole` / `requireFeature`, `src/roles.ts`,
   `src/role-ladder.ts`): publishing needs the role the maintainer chose (researcher by default);
-  review `moderator`; establishing, inviting and administering `maintainer`. Below it: 401 (signed
+  review `moderator`; establishing and administering `maintainer`. Below it: 401 (signed
   out) or 403 (role too low).
 - **Plan** — what you may **use and read** (`requirePlanFeature` / `requireCorpusFeature` /
   `requireResearchFeature`, `src/resource-access.ts`). Below it: 401 if a sign-in is needed, **402**
@@ -192,10 +195,10 @@ staff power.
 ### The role ladder
 
 Roles are a person's **standing**, and the ladder is **data** (`role_levels`):
-`reader 0 · student 10 · researcher 20 · scholar 30 · moderator 80 · maintainer 100`. Three rungs are
-**fixed** because the staff powers hang on them: reader (the bottom), moderator (review) and
-maintainer (administer). Between reader and moderator a maintainer adds, renames, re-ranks or removes
-learner rungs (rank 1–79). A higher rank can do everything a lower one can. A principal carries its
+`reader 0 · student 10 · researcher 20 · scholar 30 · moderator 80 · maintainer 100`. Four rungs are
+**fixed**: reader (the bottom), moderator (review) and maintainer (administer), because the staff
+powers hang on them, and student, because every new account starts there. Between reader and
+moderator a maintainer adds, renames, re-ranks or removes the other learner rungs (rank 1–79). A higher rank can do everything a lower one can. A principal carries its
 role's rank (loaded at sign-in), so every guard is a comparison; an unknown role ranks below everyone.
 Which role **publishing** needs is the maintainer's choice (`feature_access`, researcher by default).
 
@@ -232,25 +235,29 @@ while an account holds it or a rule needs it.
 | `translation` | resource id | that translation in any result | **left out** — the request still succeeds |
 | `lexicon` | source (`lanes_lexicon`, `lisan_ul_arab`, …) | that dictionary's entries on a root page | **left out** |
 
-The **27 plan features** are defined in code (`src/plan-features.ts`), in three groups, each with a
-default set by migration 0013 (`links` and `speakers` by 0016, `rules` and `characters` by 0017):
+The **28 plan features** are defined in code (`src/plan-features.ts`), in three groups, each with a
+default set by migration 0013 (`links` and `speakers` by 0016, `rules` and `characters` by 0017,
+`readings` by 0019):
 
 | Group | Features | Default |
 |---|---|---|
-| Read-assist tools | `text`, `translations`, `search`, `roots`, `meanings`, `follow-root`, `follow-word`, `echoes`, `similar`, `spelling`, `wazn`, `linkages`, `lens`, `compare` | `free` |
+| Read-assist tools | `text`, `translations`, `search`, `roots`, `meanings`, `follow-root`, `follow-word`, `echoes`, `similar`, `spelling`, `wazn`, `linkages`, `lens`, `compare`, `readings` | `free` |
 | Interaction | `notes`, `indications`, `my-meanings`, `motifs`, `links`, `speakers`, `rules`, `characters` | `pro` |
 | Research & publication | `cases`, `publish`, `community`, `divergences`, `ai` | `pro` |
 
 - Every `/corpus` route belongs to one feature (`featureForCorpus`) and answers 401 / 402 by its
   rule. An āyah's links and the rare-links list (`/verses/:key/links`, `/links/exclusive`) belong
-  to `lens`; search by grammar (`/construction-search`, `/construction-presets`) to `search`. Meanings and translations ride inside other answers too, so a locked one is also filtered
+  to `lens`; search by grammar (`/construction-search`, `/construction-presets`) to `search`; the
+  variant readings (`/readings`, `/readings/summary`, `/verses/:key/readings`, `/verses/:key/readings/as/:transmitter`) to `readings`, which
+  also gates the MCP's `get_readings`, `list_readings`, `readings_summary` and `read_ayah_as` (they read as the user). Meanings and translations ride inside other answers too, so a locked one is also filtered
   out of those (`src/corpus/serve.ts`).
 - Interaction and research features are the reader's own records. A locked one is **read-only**:
   what they made stays visible, but writes are refused (`featureForResearch` looks only at writes).
 - `GET /me` reports `features` (what the account may use); the app shows a lock or a read-only
   note (`FeatureGate`, `PlanLock`, `app/src/lib/features.ts`).
-- A new feature needs a line in `plan-features.ts` and its routes in the maps there; nothing in
-  the database.
+- A new feature needs a line in `plan-features.ts`, its routes in the maps there, and a migration
+  that seeds its rule (a missing rule reads as `pro`, so without one a read-assist tool would not
+  be free).
 
 A translation or lexicon with no rule of its own needs only what its feature needs. Rules are
 cached for 10 s per process: a change applies at once on the instance that made it, and within
@@ -260,7 +267,7 @@ cached for 10 s per process: a change applies at once on the instance that made 
 
 In the app: sign in as a maintainer and open the **Admin** tab — roles, plan tiers, access (each
 plan feature, each translation and dictionary), and people (each user's role and plan, with an
-optional expiry, beside their region, age and join date). The same, scripted:
+optional expiry, beside their email and join date). The same, scripted:
 
 ```bash
 npm run access -w @alsiraat/server -- show                         # the ladder + every rule
@@ -395,7 +402,8 @@ a file owner's email.) It is backed up with the rest of the database (DEPLOY.md,
 
 The whole Qur'an corpus is served from Postgres at **`/corpus`** (e.g.
 `/corpus/verses/2:255?words=true`): verses in every script, words, chapters, roots and forms, lexicons,
-linkages, echoes, similar verses, spellings, wazn, and phrase / expression / free-text search.
+linkages, echoes, similar verses, spellings, wazn, the variant readings, and phrase / expression /
+free-text search.
 
 Every corpus service is written once, against one `CorpusDb` interface (`corpus-core/src/corpus-db.ts`)
 with two drivers — SQLite over `quran.db` (the tests, the parity check), Postgres here
@@ -409,12 +417,13 @@ corpus from here; see CORPUS.md for how the copy is loaded and proven identical.
 |---|---|
 | `DATABASE_URL` | `postgres://postgres:researchgate@localhost:5432/researchgate` |
 | `REMOTE_PORT` / `REMOTE_BASE_URL` | `8100` / `http://localhost:8100` |
-| `AUTH_SECRET` | a dev placeholder — **set a real secret in any deployment** |
-| `TRUSTED_ORIGINS` | `localhost` and `127.0.0.1` on 5174 (Vite), 8000 (built SPA) and 51789 (desktop) |
-| `EMAIL_TRANSPORT` | `console` — emails (resets, magic links) are printed to the log; `smtp` sends them |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | — / `587` / `true` only for port 465 (STARTTLS otherwise) |
-| `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | the SMTP login, and the From: line (`MQ Research Gate <no-reply@…>`) |
-| `NODE_ENV` | `production` makes the server **refuse to start** on an unsafe environment — no or dev `AUTH_SECRET`, no `DATABASE_URL`, a non-https `REMOTE_BASE_URL`, SMTP chosen but unset |
+| `CORS_ORIGINS` | `http://127.0.0.1:8000` (the local app); the server's own address is always allowed too |
+| `OIDC_ISSUER` | `https://auth.mqadmin.site/realms/mq`: the SSO whose access tokens are accepted, exactly as in their `iss` |
+| `OIDC_CLIENT_ID` | `mq-research-gate`: a token's `azp` must be this |
+| `OIDC_ALGORITHMS` | `RS256` (comma-separated) |
+| `SSO_RECHECK_DAYS` | `7`: an API token works only while its owner signed in through the SSO this recently |
+| `OIDC_DEV_ISSUER` / `OIDC_DEV_JWKS_FILE` | unset. Development and tests only: also accept tokens from this issuer, verified against the public keys in this file (`server/scripts/ui-test-account.ts` makes both) |
+| `NODE_ENV` | `production` makes the server **refuse to start** on an unsafe environment: no `DATABASE_URL`, a non-https `REMOTE_BASE_URL` or `OIDC_ISSUER`, or an `OIDC_DEV_*` variable set |
 
 **Deploying:** see [`DEPLOY.md`](DEPLOY.md) — one VPS with Docker (Postgres, this server, Caddy for
 HTTPS), the corpus load, the first maintainer, backups.
@@ -436,39 +445,23 @@ npm run smoke -w @alsiraat/server
 # up after itself; server:demo:keep leaves the rows so you can inspect them.
 npm run server:demo
 
-# the first maintainer can't be invited — create one out of band:
-npm run bootstrap -w @alsiraat/server -- you@example.org "Your Name"
-
-# bootstrap creates the account with NO password, so give it one (also how a maintainer
-# resets someone's password by hand):
-npm run set-password -w @alsiraat/server -- you@example.org "a good long password"
-
-# create (or reset) the test logins listed in a CSV — username,email,password,role,plan.
-# The file holds passwords, so it is gitignored:
-npm run test-users -w @alsiraat/server -- ../test-users.csv
-
 npm run server:dev               # http://localhost:8100/health
+
+# the first maintainer: sign in to the app once with the MQ SSO (that makes your account),
+# then promote it out of band:
+npm run bootstrap -w @alsiraat/server -- you@example.org
 ```
 
 The server does **not** apply migrations when it starts in development; run `npm run
 server:migrate` after pulling a change that adds one. The Docker deployment applies them on start.
 
 Tests use **PGlite** (Postgres compiled to WASM, in-process) — no server needed:
-`npm test -w @alsiraat/server`.
+`npm test -w @alsiraat/server`. They need no network either: `test/fixtures/sso-fixture.ts` stands
+in for the SSO (a local key, its JWKS and discovery document, tokens signed like Keycloak's), and
+`test/sso.test.ts` covers the verifier, the middleware, first-sight accounts and the API-token
+recheck.
 
-### If `npm install` ever reports ERESOLVE about `@tanstack/react-start` / `vite`
-
-`better-auth` declares `@tanstack/react-start` as an **optional** peer (a framework
-integration we don't use), and that package declares a peer on `vite`. npm normally skips
-optional peers entirely, so a clean install is fine. But if that package ever ends up
-physically in `node_modules` — typically from an interrupted or `--no-save` install — npm must
-then satisfy *its* peers, and the vite range collides with the app's pin.
-
-The fix is to clear the stale tree, not to loosen peer checking:
-
-```bash
-rm -rf node_modules package-lock.json && npm install
-```
-
-Reach for `--legacy-peer-deps` only as a last resort: it disables peer checking for the whole
-workspace, so a genuine mismatch elsewhere would pass silently.
+**Seeing the signed-in app locally without the SSO:** `npx tsx server/scripts/ui-test-account.ts
+create <file>` makes a throwaway maintainer and a dev-issuer token for it, and writes to `<file>`
+the sessionStorage entry the app reads as a signed-in user, plus the two `OIDC_DEV_*` variables
+to start the dev server with. `… remove` deletes the account.

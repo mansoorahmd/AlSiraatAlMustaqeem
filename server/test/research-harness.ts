@@ -48,7 +48,7 @@ export async function researchHarness(): Promise<ResearchHarness> {
     pglite,
     pool,
     addUser: async (who) => {
-      await pglite.query("INSERT INTO users (id, email, display_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+      await pglite.query("INSERT INTO users (id, sso_sub, email, display_name) VALUES ($1::text::uuid, $1::text, $2, $3) ON CONFLICT DO NOTHING",
         [who.id, who.email, who.name]);
     },
     as: (who, via = "session") => {

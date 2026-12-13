@@ -1,16 +1,15 @@
-// Client for the research server: accounts, the community, publishing, admin.
+// Client for the research server: your account, the community, publishing.
 //
-// Every call sends `credentials: "include"` so the Better Auth session cookie travels; the
-// remote allows our origin explicitly (its TRUSTED_ORIGINS / CORS config). On the desktop the
-// sign-in page is opened in an in-app window so the cookie lands in the app's own session —
-// see `window.desktop.openSignIn` (electron/preload.cjs).
+// Every call goes through authFetch (app/src/auth), which carries the SSO access token as a
+// Bearer header; the research server allows this app’s origin explicitly (its CORS_ORIGINS).
 //
 // Every function here can fail with the server simply not running, and callers must treat that
 // as "not connected", not an error.
 
 import type { PeerIndication } from "./types";
+import { authFetch } from "../auth";
 
-const REMOTE = import.meta.env.VITE_REMOTE_URL ?? "http://localhost:8100";
+const REMOTE = import.meta.env.VITE_REMOTE_URL || "http://127.0.0.1:8100";
 /** The research server's base URL — also where the Qur'an corpus is read from (`/corpus`). */
 export const REMOTE_URL: string = REMOTE;
 
@@ -59,7 +58,6 @@ export interface DivergenceOut {
   /** how many readings the group holds in total */
   globalTotal: number;
 }
-export interface InviteOut { code: string; role: Role; expires_at: string | null }
 export interface ApiToken {
   id: string; label: string; prefix: string;
   createdAt: string; lastUsedAt: string | null; revokedAt: string | null;
@@ -96,9 +94,8 @@ export class RemoteOffline extends Error {}
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${REMOTE}${path}`, {
+    res = await authFetch(`${REMOTE}${path}`, {
       ...init,
-      credentials: "include",
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     });
   } catch {
@@ -139,66 +136,6 @@ export const remote = {
     }
   },
 
-  /** Everyday sign-in: email + password, session cookie straight back. No email needed. */
-  signIn(email: string, password: string): Promise<unknown> {
-    return call("/api/auth/sign-in/email", {
-      method: "POST",
-      body: JSON.stringify({ email, password, rememberMe: true }),
-    });
-  },
-
-  /** Optional alternative, only useful once an email transport is configured. */
-  signInWithLink(email: string): Promise<unknown> {
-    return call("/api/auth/sign-in/magic-link", {
-      method: "POST",
-      body: JSON.stringify({ email, callbackURL: "/signed-in" }),
-    });
-  },
-
-  /**
-   * Forgotten password: the server emails a one-time link to the research server's own reset
-   * page. The answer is the same whether or not the address has an account.
-   */
-  requestPasswordReset(email: string): Promise<unknown> {
-    return call("/api/auth/request-password-reset", {
-      method: "POST",
-      body: JSON.stringify({ email, redirectTo: `${REMOTE}/reset-password` }),
-    });
-  },
-
-  /** Change your password (needs the current one). */
-  changePassword(currentPassword: string, newPassword: string): Promise<unknown> {
-    return call("/api/auth/change-password", {
-      method: "POST",
-      body: JSON.stringify({ currentPassword, newPassword, revokeOtherSessions: false }),
-    });
-  },
-
-  signOut(): Promise<unknown> {
-    return call("/api/auth/sign-out", { method: "POST", body: "{}" });
-  },
-
-  /**
-   * Redeem an invite — creates the account with the password chosen here. No session needed:
-   * the code is the credential. Afterwards you sign in with email + password.
-   */
-  redeem(opts: {
-    code: string; email: string; password: string; displayName?: string;
-  }): Promise<{ userId: string; email: string; role: Role }> {
-    return call("/invites/redeem", { method: "POST", body: JSON.stringify(opts) });
-  },
-
-  /**
-   * Open sign-up: creates a reader account on the free plan (a maintainer promotes it). The
-   * server checks the profile; afterwards you sign in with email + password.
-   */
-  signup(opts: {
-    email: string; password: string; displayName?: string;
-    birthDate: string; region: string; gender?: "female" | "male";
-  }): Promise<{ userId: string; email: string; role: Role; plan: string }> {
-    return call("/signup", { method: "POST", body: JSON.stringify(opts) });
-  },
-
   /** The role ladder, lowest first — public, so the app can name rungs and requirements. */
   roles(): Promise<RoleLevel[]> {
     return call<RoleLevel[]>("/roles");
@@ -206,11 +143,6 @@ export const remote = {
   /** The plan ladder (name, rank, label) — public. */
   planTiers(): Promise<{ name: string; rank: number; label: string }[]> {
     return call("/plan-tiers");
-  },
-
-  /** Issue an invite (maintainer only). */
-  createInvite(opts: { role: Role; expiresInDays?: number }): Promise<InviteOut> {
-    return call<InviteOut>("/invites", { method: "POST", body: JSON.stringify(opts) });
   },
 
   /** Set your own display name — what other researchers see on your work. */
@@ -330,11 +262,3 @@ export interface ClaimVersion {
   establishedAt: string | null;
   audience?: Audience;
 }
-
-/** Desktop bridge, when running inside Electron. */
-interface DesktopBridge {
-  /** Loads a magic-link verify URL in an in-app window. `ok` is false if it wasn't verified. */
-  openSignIn?(url: string): Promise<{ ok: boolean }>;
-}
-export const desktop = (): DesktopBridge | undefined =>
-  (window as unknown as { desktop?: DesktopBridge }).desktop;

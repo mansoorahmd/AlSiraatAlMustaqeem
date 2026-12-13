@@ -1,17 +1,24 @@
 // Personal API tokens — how the MCP acts as its user. What must hold: the secret is shown once and
 // never stored or listed; a token resolves to its owner; a revoked, malformed or unknown token
-// resolves to nobody; you can only revoke your OWN tokens. Against real Postgres (PGlite).
+// resolves to nobody; you can only revoke your OWN tokens. Against real Postgres (PGlite). The
+// SSO-freshness rule (a token pauses when its owner hasn't signed in lately) is in sso.test.ts.
 
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { runMigrations, type SqlRunner } from "../src/migrate.js";
-import { createToken, listTokens, revokeToken, userForToken, TOKEN_PREFIX } from "../src/api-tokens.js";
+import { createToken, listTokens, revokeToken, userForToken as ownerOf, TOKEN_PREFIX } from "../src/api-tokens.js";
 import { pgliteRunner } from "./fixtures/corpus-fixture.js";
 
 const MIGR = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 let r: SqlRunner;
 let amina: string, bilal: string;
+
+/** the owner's id, or null when the token is nobody's */
+const userForToken = async (db: SqlRunner, token: string) => {
+  const o = await ownerOf(db, token);
+  return o.status === "ok" ? o.userId : null;
+};
 
 beforeAll(async () => {
   r = pgliteRunner().r;
@@ -21,7 +28,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await r.exec("DELETE FROM api_tokens; DELETE FROM users;");
   const rows = await r.query(
-    `INSERT INTO users (email) VALUES ('amina@x.org'), ('bilal@x.org') RETURNING id, email`);
+    `INSERT INTO users (sso_sub, email) VALUES ('amina@x.org', 'amina@x.org'), ('bilal@x.org', 'bilal@x.org') RETURNING id, email`);
   amina = String(rows.find((u) => u.email === "amina@x.org")!.id);
   bilal = String(rows.find((u) => u.email === "bilal@x.org")!.id);
 });

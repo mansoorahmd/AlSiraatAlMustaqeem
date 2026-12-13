@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { requireRole, requireSession, type Env, type Principal } from "../src/roles.js";
-import { expiryDays, setPlan, InviteError } from "../src/invites.js";
+import { expiryDays, setPlan } from "../src/accounts.js";
 import { setRule } from "../src/resource-access.js";
 import { TierError } from "../src/plans.js";
 import { runMigrations, type SqlRunner } from "../src/migrate.js";
@@ -73,7 +73,7 @@ describe("expiry days", () => {
   });
   it("refuses anything that would have reached Postgres as nonsense", () => {
     for (const bad of ["abc", 1e400, 0, -3, 2.5, 99999, "1; DROP TABLE users"]) {
-      expect(() => expiryDays(bad)).toThrow(InviteError);
+      expect(() => expiryDays(bad)).toThrow(TierError);
     }
   });
 });
@@ -84,7 +84,7 @@ describe("against Postgres", () => {
   beforeAll(async () => {
     r = pgliteRunner().r;
     await runMigrations(r, MIGR);
-    uid = String((await r.query(`INSERT INTO users (email) VALUES ('a@x.org') RETURNING id`))[0]!.id);
+    uid = String((await r.query(`INSERT INTO users (sso_sub, email) VALUES ('a@x.org', 'a@x.org') RETURNING id`))[0]!.id);
   });
 
   it("a plan grant for N days lands N days out; a bad N is a 422, not a 500", async () => {

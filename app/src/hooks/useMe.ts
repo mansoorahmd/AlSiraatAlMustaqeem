@@ -1,8 +1,9 @@
 // The signed-in research account, shared across the app.
 //
-// The remote is OPTIONAL, so this never throws to its callers: offline, blocked, or signed out
-// all resolve to `null`. One in-flight fetch is shared and the result cached, so the many places
-// that need "am I a moderator?" don't each hit /me. Call `refresh()` after sign-in/out.
+// This never throws to its callers: offline, blocked, or signed out all resolve to `null`. One
+// in-flight fetch is shared and the result cached, so the many places that need "am I a
+// moderator?" don't each hit /me. The sign-in gate calls `refreshMe()` when the signed-in person
+// changes; call it too after a name, role or plan change.
 
 import { useEffect, useState } from "react";
 import { remote, type Me } from "../api/remote";
@@ -23,7 +24,7 @@ async function load(): Promise<Me | null> {
   return m;
 }
 
-/** Force a re-fetch — call after sign-in, sign-out, or a role change. */
+/** Force a re-fetch — after sign-in, or a name, role or plan change. */
 export function refreshMe(): Promise<Me | null> {
   inflight = null;
   return load();

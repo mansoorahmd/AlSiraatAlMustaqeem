@@ -45,6 +45,7 @@ export const TABLES: TableSpec[] = [
   { name: "reading_transmitters", pk: "id" },
   { name: "reading_variants", pk: "id" },
   { name: "reading_variant_readers", pk: "variant_id", keyColumns: ["variant_id", "transmitter_id"] },
+  { name: "reading_verses", pk: "transmitter_id", keyColumns: ["transmitter_id", "verse_key"] },
 ];
 
 const T = `text COLLATE "C"`;
@@ -234,6 +235,7 @@ CREATE TABLE ${SCHEMA}.reading_transmitters (
   reader      ${T} NOT NULL,
   transmitter ${T} NOT NULL,
   has_text    integer NOT NULL,
+  kfgqpc_text ${T},
   UNIQUE (reader, transmitter)
 );
 
@@ -260,7 +262,28 @@ CREATE TABLE ${SCHEMA}.reading_variants (
 CREATE TABLE ${SCHEMA}.reading_variant_readers (
   variant_id     integer NOT NULL,
   transmitter_id integer NOT NULL,
+  taysir         integer NOT NULL,
+  kfgqpc_arabic  ${T},
+  compared       ${T},
+  listed         ${T},
+  qf             ${T},
   PRIMARY KEY (variant_id, transmitter_id)
+);
+
+CREATE TABLE ${SCHEMA}.reading_verses (
+  transmitter_id integer NOT NULL,
+  verse_key      ${T} NOT NULL,
+  basis          ${T} NOT NULL,
+  "text"         ${T},
+  their_verses   ${T},
+  their_breaks   ${T},
+  differs        ${T} NOT NULL,
+  alternatives   ${T},
+  note           ${T},
+  converted      ${T},
+  unconverted    ${T},
+  unpaired       ${T},
+  PRIMARY KEY (transmitter_id, verse_key)
 );
 
 -- The edition this copy holds, in the same keys the signed-patch channel uses
@@ -272,7 +295,7 @@ CREATE TABLE ${SCHEMA}.corpus_meta (
 `;
 
 /** Expected number of foreign keys after load — the verifier checks they all exist. */
-export const FOREIGN_KEY_COUNT = 11;
+export const FOREIGN_KEY_COUNT = 12;
 
 /** Everything that is created after the rows are in. */
 export const POST_LOAD = `
@@ -287,6 +310,7 @@ ALTER TABLE ${SCHEMA}.words              ADD FOREIGN KEY (root_form_id) REFERENC
 ALTER TABLE ${SCHEMA}.word_segments      ADD FOREIGN KEY (root_form_id) REFERENCES ${SCHEMA}.root_forms(id);
 ALTER TABLE ${SCHEMA}.reading_variant_readers ADD FOREIGN KEY (variant_id)     REFERENCES ${SCHEMA}.reading_variants(id);
 ALTER TABLE ${SCHEMA}.reading_variant_readers ADD FOREIGN KEY (transmitter_id) REFERENCES ${SCHEMA}.reading_transmitters(id);
+ALTER TABLE ${SCHEMA}.reading_verses          ADD FOREIGN KEY (transmitter_id) REFERENCES ${SCHEMA}.reading_transmitters(id);
 
 CREATE INDEX idx_rf_lemma_ar     ON ${SCHEMA}.root_forms(lemma_arabic);
 CREATE INDEX idx_rf_pos          ON ${SCHEMA}.root_forms(pos);

@@ -11,6 +11,7 @@ import { Divergences } from "./screens/Divergences";
 import { RareLinks } from "./screens/RareLinks";
 import { MyLinks } from "./screens/MyLinks";
 import { Spellings } from "./screens/Spellings";
+import { Readings } from "./screens/Readings";
 import { RuleChecks } from "./screens/RuleChecks";
 import { Characters } from "./screens/Characters";
 import { Dialogue } from "./screens/Dialogue";
@@ -42,6 +43,7 @@ function Screen({ tab }: { tab: Tab }) {
   if (tab === "links") return <FeatureGate feature="lens" mode="lock"><RareLinks /></FeatureGate>;
   if (tab === "mylinks") return <FeatureGate feature="links" mode="readonly"><MyLinks /></FeatureGate>;
   if (tab === "spellings") return <FeatureGate feature="spelling" mode="lock"><Spellings /></FeatureGate>;
+  if (tab === "readings") return <FeatureGate feature="readings" mode="lock"><Readings /></FeatureGate>;
   if (tab === "rules") return <FeatureGate feature="rules" mode="readonly"><RuleChecks /></FeatureGate>;
   if (tab === "characters") return <FeatureGate feature="characters" mode="readonly"><Characters /></FeatureGate>;
   if (tab === "dialogue") return <FeatureGate feature="speakers" mode="readonly"><Dialogue /></FeatureGate>;
@@ -93,7 +95,7 @@ function Screens() {
 
 export default function App() {
   // Your research is your account's (on the research server), so there is no local file to
-  // claim first: signed out, the banner under the top bar says so and offers to sign in.
+  // claim first. The app is only mounted signed in (auth/AuthGate.tsx, around it in main.tsx).
   return (
     <AppProvider>
       <Shortcuts />

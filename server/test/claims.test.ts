@@ -41,10 +41,10 @@ beforeEach(async () => {
   await db.exec(`DELETE FROM dissents; DELETE FROM reviews; DELETE FROM global_forms;
                  DELETE FROM claim_versions; DELETE FROM claims; DELETE FROM users;`);
   const rows = (await r.query(
-    `INSERT INTO users (email, role) VALUES
-       ('amina@example.org','researcher'), ('bilal@example.org','researcher'),
-       ('m1@example.org','moderator'), ('m2@example.org','moderator'),
-       ('m3@example.org','moderator'), ('boss@example.org','maintainer')
+    `INSERT INTO users (sso_sub, email, role) VALUES
+       ('amina@example.org', 'amina@example.org','researcher'), ('bilal@example.org', 'bilal@example.org','researcher'),
+       ('m1@example.org', 'm1@example.org','moderator'), ('m2@example.org', 'm2@example.org','moderator'),
+       ('m3@example.org', 'm3@example.org','moderator'), ('boss@example.org', 'boss@example.org','maintainer')
      RETURNING id, email`,
   )) as { id: string; email: string }[];
   const by = (p: string) => rows.find((x) => x.email.startsWith(p))!.id;

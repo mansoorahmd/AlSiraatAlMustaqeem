@@ -25,12 +25,10 @@
     "build": "npm run build -w app",
     "start": "npm run build -w app && npm run preview -w app",
     "mcp": "npm start --silent -w @alsiraat/mcp",
-    "electron:dev": "npm run build -w app && electron .",
-    "desktop:dist": "npm run build -w app && electron-builder"
+    "electron:dev": "npm run build -w app -- --base=/ && electron ."
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
-    "electron": "^36.0.0",
-    "electron-builder": "^25.1.0"
+    "electron": "^36.0.0"
   }
 }

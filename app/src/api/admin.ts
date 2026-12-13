@@ -3,13 +3,13 @@
 // except the two public reads (tiers, rules), which the app also uses to explain requirements.
 
 import { REMOTE_URL, RemoteError, RemoteOffline } from "./remote";
+import { authFetch } from "../auth";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${REMOTE_URL}${path}`, {
+    res = await authFetch(`${REMOTE_URL}${path}`, {
       ...init,
-      credentials: "include",
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     });
   } catch {
@@ -32,8 +32,6 @@ export interface RoleLevel { name: string; rank: number; label: string; fixed: b
 export interface AdminUser {
   id: string; email: string; displayName: string; role: Role;
   plan: string; planExpiresAt: string | null; createdAt: string;
-  /** from the sign-up form — null for accounts made by invite or the CLIs */
-  birthDate: string | null; region: string | null; gender: string | null;
 }
 export interface AdminResources {
   translations: { id: number; name: string; language: string; author: string; minPlan: string | null; ruled: boolean }[];

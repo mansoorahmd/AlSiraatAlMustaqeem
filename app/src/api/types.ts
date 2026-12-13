@@ -513,3 +513,128 @@ export interface DiffWord { word: number; text: string }
 export type DiffHow = "same" | "marks" | "spelling" | "changed" | "only-a" | "only-b";
 export interface DiffRow { a: DiffWord | null; b: DiffWord | null; how: DiffHow }
 export interface AyahDiff { a: string; b: string; rows: DiffRow[]; counts: Record<DiffHow, number> }
+
+// ---- variant readings (qirāʾāt) — GET /corpus/readings, /readings/summary, /verses/:key/readings.
+// The tools list and count; none says what a reading means. The tables are a draft under review.
+export type ReadingKind = "letters" | "vowels" | "alif" | "hamza-added" | "hamza-dropped" | "silah" | "imala" | "connected" | "ishmam";
+export type ReadingEffect = "same-lemma" | "other-lemma" | "other-root" | "undecided";
+export interface ReadingTransmitter {
+  id: number; reader: string; transmitter: string; hasText: boolean;
+  /** the King Fahd Complex text of this transmission ('warsh', …, 'hafs'), which names its font; null without one */
+  kfgqpcText: string | null;
+}
+/** GET /verses/:key/readings/as/:transmitter — one āyah as one transmitter reads it */
+export interface AyahAs {
+  verseKey: string;
+  status: string | null;
+  transmitter: ReadingTransmitter;
+  /** 'printed': the King Fahd Complex text as printed; 'reconstructed': rebuilt from the at-Taysīr dataset; 'hafs': our text */
+  basis: "printed" | "reconstructed" | "hafs";
+  /** null where the printed text has no word of this āyah */
+  text: string | null;
+  words: string[];
+  /** printed: his own āyah number(s), "s:a" or "s:a-s:b" */
+  theirVerses: string | null;
+  /** printed: after word `after` (from 1) his āyah `verseKey` ends */
+  theirBreaks: { after: number; verseKey: string }[];
+  /** words (from 1) that differ from Ḥafṣ */
+  differs: number[];
+  /** reconstructed: words whose Arabic is converted, not confirmed by a printed text */
+  converted: number[];
+  /** reconstructed: words given in transliteration (no reliable Arabic) */
+  unconverted: number[];
+  /** printed: words not matched word for word with our text */
+  unpaired: number[];
+  /** reconstructed: words where the dataset lists more than one reading for him (the first is given), with all of them */
+  alternatives: { word: number; listed: ListedReading[] }[];
+  note: string | null;
+  /** what in this āyah is not confirmed, one line each */
+  marks: ReadingMark[];
+  reconstruction: { note: string; more: string; check: string | null } | null;
+}
+/** something about a reading that is not confirmed, in the server's fixed words: `short` for a chip, `label` for its title or a line */
+export interface ReadingMark { id: string; group: string; short: string; label: string; detail?: string }
+/** a reading at-Taysīr lists for a transmitter where it lists more than one */
+export interface ListedReading { translit: string; hafs: boolean; arabic: string | null }
+export interface ReadingTransmitterOf {
+  id: number; name: string;
+  taysir: boolean;
+  /** his word here as the Complex prints it */
+  printed: string | null;
+  compared: "agrees" | "otherwise" | "not-compared" | null;
+  /** quran.com's data, a third witness: it gives him this reading, its Ḥafṣ reading, or another; null where it does not list the reading */
+  quranCom: "agrees" | "as-hafs" | "otherwise" | "not-compared" | null;
+  listed: ListedReading[] | null;
+}
+/** one reader and those of his transmitters who read it; `both` when both do */
+export interface ReadingReader { reader: string; transmitters: ReadingTransmitterOf[]; both: boolean }
+export interface ReadingVariant {
+  id: number;
+  translit: string | null;
+  arabic: string | null;
+  arabicSource: string | null;
+  source: "taysir" | "kfgqpc" | "both";
+  kind: ReadingKind;
+  effect: ReadingEffect;
+  effectLemma: string | null;
+  effectRoot: string | null;
+  effectFoundAt: string | null;
+  foundPlace: { verseKey: string; word: number } | null;
+  effectBy: "lookup" | "rule" | "pronunciation" | null;
+  /** the most sources that give one transmitter the reading: at-Taysīr, his printed text, quran.com's data */
+  checked: "three-sources" | "two-sources" | "one-source";
+  decision: string | null;
+  decisionNote: string | null;
+  readers: ReadingReader[];
+  /** what about it is not confirmed, and how its effect was reached */
+  marks: ReadingMark[];
+}
+export interface ReadingRow extends ReadingVariant {
+  verseKey: string; word: number | null; words: string;
+  hafs: string; hafsLemma: string | null; hafsRoot: string | null;
+}
+export interface ReadingCount { id: string; label: string; count: number }
+export interface ReadingList {
+  status: string | null;
+  total: number;
+  hidden: number;
+  offset: number;
+  limit: number;
+  items: ReadingRow[];
+  counts: {
+    kinds: (ReadingCount & { pronunciation: boolean })[];
+    effects: ReadingCount[];
+    transmitters: (ReadingTransmitter & { count: number })[];
+  };
+}
+export interface AyahReadings {
+  verseKey: string;
+  status: string | null;
+  total: number;
+  /** how many words the grammar counts in this āyah */
+  wordCount: number;
+  words: { word: number | null; words: string; hafs: string; hafsLemma: string | null; hafsRoot: string | null; variants: ReadingVariant[] }[];
+}
+export interface ReadingSummary {
+  status: string | null; built: string | null; sources: string | null;
+  /** how a reconstruction fares, measured against the seven printed transmissions */
+  reconstructionCheck: string | null;
+  /** what the check against quran.com's data found, in a sentence */
+  quranComCheck: string | null;
+  total: number; pronunciation: number;
+  transmitters: (ReadingTransmitter & { count: number; all: number })[];
+  kinds: (ReadingCount & { pronunciation: boolean })[];
+  effects: (ReadingCount & { all: number })[];
+  effectBy: { id: string; count: number; all: number }[];
+  chapters: { chapter: number; count: number; all: number }[];
+  /** how much is not confirmed */
+  unconfirmed: {
+    readings: { id: string; short: string; label: string; count: number; all: number }[];
+    ayahAs: { id: string; label: string; count: number }[];
+  };
+}
+export interface ReadingQuery {
+  kinds?: string[]; effects?: string[]; transmitters?: number[];
+  root?: string; chapter?: number; q?: string; pronunciation?: boolean;
+  limit?: number; offset?: number;
+}

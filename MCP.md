@@ -64,8 +64,10 @@ absolute path (no `cwd` needed):
 | `QF_QURAN_DB` | where `quran.db` is, for `MQ_CORPUS=local` |
 
 When it can't read the corpus it tells the AI why, in words it can pass on: no or revoked token →
-create one in the app; below the plan a feature needs → which plan; server unreachable → set
-`REMOTE_URL`, or `MQ_CORPUS=local`. (`mcp/src/corpus-client.ts`;
+create one in the app; a token paused because its owner hasn't signed in to the app for
+`SSO_RECHECK_DAYS` (7 by default; SERVER.md) → sign in to the app again, and it works again;
+below the plan a feature needs → which plan; server unreachable → set `REMOTE_URL`, or
+`MQ_CORPUS=local`. (`mcp/src/corpus-client.ts`;
 `corpus-core/test/mcp-remote-corpus.test.ts` runs every corpus tool both ways and requires
 identical answers.)
 
@@ -120,6 +122,23 @@ by word: written as is, same letters, found after a prefix, or not found), `comp
 āyāt aligned word against word), `root_spread` (where a set of roots occurs, by sūrah and by
 page), `find_supplications` (every رَبَّنَا، رَبِّ، ٱللَّهُمَّ address), `surah_frame` (the roots a
 sūrah's first and last āyāt share).
+**Tools — variant readings** (read-only; the `readings` plan feature, as in the app): `get_readings`
+(an āyah's readings, or one word's, by word: each reading's Arabic, transliteration, kind, effect
+and who reads it), `list_readings` (the list with the filters of `GET /corpus/readings`: kind,
+effect, transmitter, root, sūrah, āyah, pronunciation on or off; paged, with totals and counts),
+`readings_summary` (counts by kind, effect, transmitter and sūrah, the draft status and the
+sources), `read_ayah_as` (one whole āyah as one transmitter reads it, by id 1–14 or name: the King
+Fahd Complex's own text where it has one, with his own āyah numbers, else `reconstructed` from the
+at-Taysīr dataset and marked so, with what that leaves out and how far the method falls from
+print; `differs` numbers the words that differ from Ḥafṣ, `converted` / `unconverted` / `unpaired`
+the words that are not confirmed). Every readings tool returns `marks` on each reading and each
+āyah: what is not confirmed, in the fixed words CORPUS.md lists (converted Arabic, no Arabic, one
+source only, the Complex's text reading otherwise or not compared, an effect matched by spelling
+and not checked in context, by a rule, not found or reviewed, more than one reading listed);
+`readings_summary` counts each under `unconfirmed`. A reconstruction's `note` is two lines,
+`more` the dataset's full note. Their descriptions carry the method: they list and count, never say what a reading
+means; the data is a draft under review; a hamza more or less is a real difference; `effect` is
+what a lookup in the corpus (or a named rule) found, a pointer and not a finding.
 **Tools — notes, links, indications, motifs**: `add_note`, `propose_link` (a link between two
 places, or a lead with one; kind `tension` for two places that seem to disagree),
 `propose_speaker` (who speaks in a span, to whom, who else hears, and whether the text states

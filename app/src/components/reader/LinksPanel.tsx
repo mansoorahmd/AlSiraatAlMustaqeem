@@ -14,7 +14,7 @@
 // Mounted only while open, so nothing is fetched until then. Pointing at or tapping a row lights
 // its words in the āyah above, through `onLight`.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { api, announcePlanLock } from "../../api/client";
 import { useAsync } from "../../hooks/useAsync";
 import { useAppState, useAppDispatch } from "../../state/store";
@@ -27,7 +27,9 @@ import { LinkForm, SpeechForm, DeleteButton, savedKindLabel, spanText, basisLabe
 import { offerRuleScope } from "../../lib/ruleHandoff";
 import type { AsyncState } from "../../hooks/useAsync";
 import type { LinksTab } from "../../state/store";
-import type { AyahPronouns, CommonLink, LinkKind, LinkMarker, LinkPlace, PronounInAyah, Word } from "../../api/types";
+import type { AyahAs, AyahPronouns, AyahReadings, CommonLink, LinkKind, LinkMarker, LinkPlace, PronounInAyah, Word } from "../../api/types";
+import { KIND_LABEL, PRONUNCIATION_KINDS, effectText, readersText, readersTitle } from "../../lib/readings";
+import { EffectMarks, MarkLines, NoteMarks } from "../ReadingMarks";
 import type { Character, LinkEnd, Mention, MentionStatus, SavedLink, SpeakerTag } from "../../persistence/types";
 import { HowItWorks } from "../ClipPlayer";
 
@@ -670,6 +672,238 @@ function PronounsSection({ verseKey, pronouns, withVerbs, setWithVerbs, mentions
   );
 }
 
+/** Readings: the variant readings at this āyah, by word (GET /corpus/verses/:key/readings). A word
+ *  lights in the āyah above, but only where the āyah's text and its grammar number the words alike:
+ *  in a few āyāt (2:181, 8:6, 13:37, 37:130) the text has one word more, and lighting by number
+ *  would light the wrong word, so nothing is lit there. It lists who reads what; it never says what
+ *  a reading means. */
+function ReadingsSection({ verseKey, readings, canRead, lightable, light }: {
+  verseKey: string;
+  readings: AsyncState<AyahReadings | null>;
+  canRead: boolean;
+  /** the āyah's words and the text's words line up, so a word can be lit by its number */
+  lightable: boolean;
+  light: LightProps;
+}) {
+  const dispatch = useAppDispatch();
+  const catalog = useFeatureCatalog();
+  const data = readings.data;
+  return (
+    <section className="links-section" aria-label="Readings">
+      <div className="links-section-head">
+        <span className="links-section-title">Readings</span>
+        <span className="links-note">a draft, still under review</span>
+      </div>
+      {!canRead && (
+        <p className="links-note">
+          <PlanLock feature="readings" /> The seven readers' readings of this āyah:{" "}
+          {lockReason("readings", catalog).replace(/^./, (c) => c.toLowerCase())}.
+        </p>
+      )}
+      {canRead && <ReadAyahAs verseKey={verseKey} />}
+      {canRead && readings.loading && !data && <p className="links-loading">Finding the readings…</p>}
+      {canRead && readings.error && <p className="acct-error" role="alert">Could not load the readings ({readings.error.message}).</p>}
+      {canRead && data && data.words.length === 0 && <p className="links-note">No reader reads this āyah otherwise than Ḥafṣ.</p>}
+      {canRead && data && data.words.length > 0 && !lightable && (
+        <p className="links-note">This āyah's text and its grammar number the words differently, so no word is lit.</p>
+      )}
+      {canRead && data && data.words.length > 0 && (
+        <ul className="lp-rdg">
+          {data.words.map((w) => {
+            const ps = w.words.split("+").map(Number);
+            const id = `reading ${w.words}`;
+            const lit = { positions: [ps[0]!], length: ps.length };
+            return (
+              <li
+                key={w.words}
+                className={`lp-rdg-word${light.activeId === id ? " lit" : ""}`}
+                onMouseEnter={lightable ? () => light.hoverFor(id, lit)(true) : undefined}
+                onMouseLeave={lightable ? () => light.hoverFor(id, lit)(false) : undefined}
+              >
+                <div className="lp-rdg-head">
+                  <button
+                    className="links-saved-text lp-rdg-hafs"
+                    dir="rtl"
+                    title={lightable ? "Light this word in the āyah above" : "Our Ḥafṣ word"}
+                    aria-pressed={light.activeId === id}
+                    disabled={!lightable}
+                    onClick={lightable ? light.toggleFor(id, lit) : undefined}
+                  >{w.hafs}</button>
+                  <span className="links-saved-kind">word {w.words}{w.hafsRoot ? <> · root <span dir="rtl">{w.hafsRoot.split("").join("\u00A0")}</span></> : null}</span>
+                </div>
+                {w.variants.map((v) => (
+                  <div key={v.id} className={`lp-rdg-var${PRONUNCIATION_KINDS.has(v.kind) ? " lp-rdg-pron" : ""}`}>
+                    {v.arabic || v.arabicSource === "omitted" || !v.translit
+                      ? <span className="links-only-ar lp-rdg-ar" dir="rtl" title={v.translit ?? "a reading only a King Fahd Complex text shows"}>{v.arabic ?? (v.arabicSource === "omitted" ? "(not read)" : "—")}</span>
+                      : <span className="lp-rdg-translit lp-rdg-ar" dir="ltr" title="No Arabic: the transliteration could not be converted reliably">{v.translit}</span>}
+                    <span className="lp-rdg-meta">
+                      <span>{KIND_LABEL[v.kind] ?? v.kind}</span>
+                      {v.translit && <span className="lp-rdg-translit" dir="ltr">{v.translit}</span>}
+                    </span>
+                    <span className="lp-rdg-who" title={readersTitle(v.readers)}>{readersText(v.readers)}</span>
+                    <span className="lp-rdg-effect">
+                      {effectText(v)}
+                      {v.foundPlace && v.effectBy === "lookup" && (
+                        <>{" · "}<button
+                          className="sp-link"
+                          title={`Read ${v.foundPlace.verseKey}, where the reading's word is written`}
+                          onClick={() => dispatch({ type: "jumpToVerse", verseKey: v.foundPlace!.verseKey, wordPosition: v.foundPlace!.word, from: verseKey, fromPanel: true })}
+                        >found at {v.foundPlace.verseKey}</button></>
+                      )}
+                      {" "}<EffectMarks v={v} />
+                    </span>
+                    <NoteMarks v={v} />
+                    <MarkLines v={v} />
+                  </div>
+                ))}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The fonts of the King Fahd Complex's printed texts (styles.css, @font-face): each text is set in its own. */
+const KFGQPC_FONT = new Set(["warsh", "qaloon", "bazzi", "qumbul", "doori", "soosi", "shouba"]);
+
+/** "Read this āyah as…": the whole āyah as one of the fourteen transmitters reads it, the King Fahd
+ *  Complex's printed text where it has one, else rebuilt from the at-Taysīr dataset (and marked so).
+ *  Ḥafṣ is the text above. The choice holds for the session, from āyah to āyah. */
+function ReadAyahAs({ verseKey }: { verseKey: string }) {
+  const dispatch = useAppDispatch();
+  const { readAs } = useAppState();
+  const summary = useAsync(() => api.readingsSummary(), []);
+  const ts = summary.data?.transmitters ?? [];
+  const hafs = ts.find((t) => t.kfgqpcText === "hafs");
+  const chosen = readAs != null && readAs !== hafs?.id ? readAs : null;
+  const ayah = useAsync<AyahAs | null>(
+    () => (chosen != null ? api.verseReadingAs(verseKey, chosen) : Promise.resolve(null)),
+    [verseKey, chosen],
+  );
+  const readers = useMemo(() => {
+    const out: { reader: string; ts: typeof ts }[] = [];
+    for (const t of ts) {
+      const g = out.find((r) => r.reader === t.reader);
+      if (g) g.ts.push(t); else out.push({ reader: t.reader, ts: [t] });
+    }
+    return out;
+  }, [ts]);
+  const a = ayah.data;
+  const differs = new Set(a?.differs ?? []);
+  const alts = new Map((a?.alternatives ?? []).map((x) => [x.word, x.listed]));
+  const converted = new Set(a?.converted ?? []);
+  const unconverted = new Set(a?.unconverted ?? []);
+  const unpaired = new Set(a?.unpaired ?? []);
+  const [more, setMore] = useState(false);
+  const markOf = (id: string) => a?.marks.find((m) => m.id === id);
+  const breaks = new Map((a?.theirBreaks ?? []).map((b) => [b.after, b.verseKey]));
+  const font = a?.basis === "printed" && a.transmitter.kfgqpcText && KFGQPC_FONT.has(a.transmitter.kfgqpcText) ? ` kfgqpc-${a.transmitter.kfgqpcText}` : "";
+  const theirs = a?.theirVerses && a.theirVerses !== verseKey ? a.theirVerses.replace("-", "–") : null;
+  if (summary.error) return <p className="acct-error" role="alert">Could not load the transmitters ({summary.error.message}).</p>;
+  if (!ts.length) return null;
+  return (
+    <div className="rdg-as-box">
+      <span className="rdg-as-label" id="rdg-as-label">Read this āyah as…</span>
+      <div className="rdg-as-pick" role="group" aria-labelledby="rdg-as-label">
+        {readers.map((r) => (
+          <Fragment key={r.reader}>
+            <span className="rdg-as-reader">{r.reader}</span>
+            {r.ts.map((t) => {
+              const isHafs = t.id === hafs?.id;
+              const on = isHafs ? chosen == null : chosen === t.id;
+              return (
+                <button
+                  key={t.id}
+                  className={`ctl rdg-as-t${on ? " on" : ""}`}
+                  aria-pressed={on}
+                  title={isHafs ? "Ḥafṣ: the text above" : t.kfgqpcText ? "The King Fahd Complex's printed text" : "Reconstructed from the at-Taysīr dataset: not a printed text"}
+                  onClick={() => dispatch({ type: "setReadAs", transmitter: isHafs ? null : t.id })}
+                >
+                  {t.transmitter}{isHafs && <span className="rdg-as-current"> · the text above</span>}
+                </button>
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+      {chosen == null && <p className="links-note">Ḥafṣ is the text above. Choose another transmitter to read the whole āyah as he reads it.</p>}
+      {chosen != null && ayah.loading && !a && <p className="links-loading">Reading the āyah…</p>}
+      {chosen != null && ayah.error && <p className="acct-error" role="alert">Could not read the āyah ({ayah.error.message}).</p>}
+      {chosen != null && a && (
+        <div className="rdg-as">
+          <div className="rdg-as-head">
+            <span className="rdg-as-who">{a.transmitter.transmitter} <span className="rdg-as-of">from {a.transmitter.reader}</span></span>
+            {a.basis === "printed"
+              ? <span className="rdg-as-basis">King Fahd Complex text</span>
+              : <span className="rdg-as-basis rdg-as-recon">Reconstructed</span>}
+            {theirs && <span className="rdg-as-num" title="This transmission numbers the āyāt otherwise">his āyah {theirs}</span>}
+          </div>
+          {a.text == null
+            ? <p className="links-note">{markOf("no-words")?.label ?? "This printed text has no words of this āyah"}.</p>
+            : (
+              <p className={`quran rdg-as-text${font}`} dir="rtl">
+                {a.words.map((w, i) => {
+                  const n = i + 1, end = breaks.get(n);
+                  const cls = [differs.has(n) ? "rdg-as-diff" : "", converted.has(n) ? "rdg-as-conv" : "", unconverted.has(n) ? "rdg-as-unconv" : "",
+                    unpaired.has(n) ? "rdg-as-unpaired" : "", alts.has(n) ? "rdg-as-alt" : ""].filter(Boolean).join(" ");
+                  const tip = [differs.has(n) && "Differs from Ḥafṣ", converted.has(n) && markOf("converted")?.label, unconverted.has(n) && markOf("no-arabic")?.label,
+                    unpaired.has(n) && markOf("unpaired")?.label, alts.has(n) && markOf("alternatives")?.label].filter(Boolean).join(". ");
+                  return (
+                    <Fragment key={n}>
+                      <span className={cls || undefined} title={tip || undefined} dir={unconverted.has(n) ? "ltr" : undefined}>{w}</span>
+                      {end && <> <span className="rdg-as-end" dir="ltr" title={`His āyah ${end} ends here`}>{end.split(":")[1]}</span></>}
+                      {n < a.words.length ? " " : null}
+                    </Fragment>
+                  );
+                })}
+              </p>
+            )}
+          {a.text != null && (
+            <p className="links-note">
+              {differs.size === 0 ? "No word differs from Ḥafṣ." : `${differs.size} ${differs.size === 1 ? "word differs" : "words differ"} from Ḥafṣ, lit.`}
+              {breaks.size > 0 && " A number in the text is where one of his āyāt ends."}
+            </p>
+          )}
+          {/* the legend: one line per unconfirmed kind present, its sample styled as in the text (not colour alone) */}
+          {a.text != null && (converted.size > 0 || unconverted.size > 0 || unpaired.size > 0 || alts.size > 0) && (
+            <ul className="rdg-as-legend">
+              {converted.size > 0 && <li><span className="rdg-as-sample rdg-as-conv">dotted</span> {markOf("converted")!.label} ({markOf("converted")!.detail}).</li>}
+              {unconverted.size > 0 && <li><span className="rdg-as-sample rdg-as-unconv">Latin</span> {markOf("no-arabic")!.label} ({markOf("no-arabic")!.detail}).</li>}
+              {unpaired.size > 0 && <li><span className="rdg-as-sample rdg-as-unpaired">dashed</span> {markOf("unpaired")!.label} ({markOf("unpaired")!.detail}).</li>}
+              {alts.size > 0 && [...alts].map(([n, listed]) => (
+                <li key={n}>
+                  <span className="rdg-as-sample rdg-as-alt">double</span> {markOf("alternatives")!.label}, word {n}:{" "}
+                  {listed.map((l, i) => (
+                    <span key={i}>{i > 0 && " | "}{l.arabic && !l.hafs && <><span className="rdg-mark-ar" dir="rtl">{l.arabic}</span> </>}<span className="rdg-translit" dir="ltr">{l.translit}</span>{l.hafs && " (as Ḥafṣ)"}{i === 0 && " (given)"}</span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+          {a.reconstruction && (
+            <div className="rdg-as-recon-note">
+              <p>
+                {a.reconstruction.note}{" "}
+                <button className="sp-link rdg-more" aria-expanded={more} aria-controls={`rdg-as-more-${verseKey}`} onClick={() => setMore((m) => !m)}>
+                  {more ? "less" : "more"}
+                </button>
+              </p>
+              {more && (
+                <div id={`rdg-as-more-${verseKey}`}>
+                  <p>{a.reconstruction.more}</p>
+                  {a.reconstruction.check && <p>{a.reconstruction.check}</p>}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A widespread marker, once chosen: how many āyāt carry it, and the ways to walk them. They are
  *  too many to list here, so the panel hands over to the tools made for long walks. */
 function CommonDetail({ c, verseKey }: { c: CommonLink; verseKey: string }) {
@@ -729,10 +963,13 @@ function CommonDetail({ c, verseKey }: { c: CommonLink; verseKey: string }) {
   );
 }
 
-export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedChanged }: {
+export function LinksPanel({ verseKey, words, textWords, saved, canLens, onLight, onSavedChanged }: {
   verseKey: string;
   /** the āyah's words, for spans and the speaker form */
   words: Word[] | null;
+  /** how many words the displayed āyah text has (tokenizeVerse); a word is lit by number only
+   *  where this equals the grammar's word count */
+  textWords?: number;
   /** the reader's saved links with an end in this āyah (the reader loads them all once) */
   saved: SavedLink[];
   /** the corpus links need the "lens" plan feature; saved links and speakers do not */
@@ -755,6 +992,11 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
   const mentions = useAsync(() => archive.mentions.forVerse(verseKey), [verseKey, mentionsV]);
   const [withVerbs, setWithVerbs] = useState(false);
   const pronouns = useAsync(() => api.pronouns(verseKey, { verbs: withVerbs }), [verseKey, withVerbs]);
+  const canReadings = useFeature("readings");
+  const readings = useAsync(
+    () => (canReadings ? api.verseReadings(verseKey) : Promise.resolve(null)),
+    [verseKey, canReadings],
+  );
   const wantsCharacters = tab === "characters" || tab === "pronouns";
   const characters = useAsync(
     async () => (wantsCharacters ? archive.characters.all() : null),
@@ -838,6 +1080,7 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
     { id: "speakers", label: "Speakers", count: tags.data ? String(tags.data.length) : tags.error ? "–" : "…" },
     { id: "characters", label: "Characters", count: mentions.data ? String(mentions.data.length) : mentions.error ? "–" : "…" },
     { id: "pronouns", label: "Pronouns", count: pronouns.data ? `${pointedCount}/${pronounList.length}` : pronouns.error ? "–" : "…" },
+    { id: "readings", label: "Readings", count: !canReadings ? "–" : readings.data ? String(readings.data.total) : readings.error ? "–" : "…" },
   ];
   const choose = (t: LinksTab) => { setTab(t); setPinned(null); setHover(null); };
 
@@ -850,7 +1093,8 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
             role="tab"
             aria-selected={tab === t.id}
             className={`ctl lp-tab${tab === t.id ? " active" : ""}`}
-            title={t.id === "pronouns" ? "Pronouns pointed to a character, of all the pronouns here" : undefined}
+            title={t.id === "pronouns" ? "Pronouns pointed to a character, of all the pronouns here"
+              : t.id === "readings" ? "The seven readers' readings that differ from Ḥafṣ here (a draft)" : undefined}
             onClick={() => choose(t.id)}
           >
             {t.label}<span className="lp-tab-count">{t.count}</span>
@@ -1044,6 +1288,15 @@ export function LinksPanel({ verseKey, words, saved, canLens, onLight, onSavedCh
           words={words}
           light={lightProps}
           onChanged={reloadMentions}
+        />
+      )}
+      {tab === "readings" && (
+        <ReadingsSection
+          verseKey={verseKey}
+          readings={readings}
+          canRead={canReadings}
+          lightable={!!readings.data && textWords === readings.data.wordCount}
+          light={lightProps}
         />
       )}
       {tab === "pronouns" && (

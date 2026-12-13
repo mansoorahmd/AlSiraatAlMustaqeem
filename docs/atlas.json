@@ -1,14 +1,14 @@
 {
   "$doc": "MQ Research Gate — architecture & monetization atlas. A structured map for AI chats: components, databases, the access model, endpoints, phase status, the decision log, a file map, a glossary. Human view: docs/atlas.html (kept in step with this file). Feedback log: docs/feedback.json. Entry point for working on the code: CLAUDE.md.",
-  "updated": "2026-11-29",
+  "updated": "2026-12-02",
   "branch": "main",
   "app": {
     "name": "MQ Research Gate",
     "repoName": "AlSiraatAlMustaqeem",
     "arabic": "الصراط المستقيم",
     "oneLiner": "A detective's study for the Qur'an: meaning is earned from within the text (the organic Qur'anic methodology). Notice a word, open a case on its root family, gather every place the Book uses it, form a hypothesis, then weigh the classical dictionaries.",
-    "stack": "React + Vite + TypeScript SPA (app/), opened in a browser at the research server's own address, in the desktop window, or from a local dev build. The research server (server/, Hono + Postgres + Better Auth) is the only server: the Qur'an corpus, every account's private research, accounts and the community, and the hosted MCP. MCP server (mcp/) lets an AI study and propose, as its user. corpus-core/ is the corpus code library that the research server runs. Electron desktop wrapper (electron/). mobile/ is a separate offline Android app that does not talk to the server.",
-    "run": "Postgres + `npm run dev` (research server :8100 and web app :5174). First time: npm install, npm run server:migrate, npm run corpus:migrate, bootstrap/set-password. After pulling a new migration: npm run server:migrate (dev doesn't auto-migrate; Docker does)."
+    "stack": "React + Vite + TypeScript SPA (app/), opened in a browser at the research server's own address, in the desktop window, or from a local dev build. The research server (server/, Hono + Postgres; people sign in through the MQ SSO) is the only server: the Qur'an corpus, every account's private research, accounts and the community, and the hosted MCP. MCP server (mcp/) lets an AI study and propose, as its user. corpus-core/ is the corpus code library that the research server runs. Electron desktop wrapper (electron/; it opens but cannot sign in until the SSO supports desktop clients). mobile/ is a separate offline Android app that does not talk to the server.",
+    "run": "Postgres + `npm run dev` (research server :8100; web app at http://127.0.0.1:8000/research-gate/ — the SSO's redirect addresses are exact, so not localhost and not another port). First time: npm install, npm run server:migrate, npm run corpus:migrate, sign in once at the app, then npm run bootstrap -w @alsiraat/server -- <email> to make that account the first maintainer. After pulling a new migration: npm run server:migrate (dev doesn't auto-migrate; Docker does)."
   },
   "principle": {
     "core": "Roles say what you may DO; plans say what you may USE and READ. Your research is private to your account; only what you publish is shared, only once approved, and only with the audience it names.",
@@ -20,7 +20,7 @@
       "id": "app",
       "name": "App",
       "runtime": "React 18 + Vite SPA — in a browser at https://<domain>/ (Caddy serves the build), in the desktop window, or a local build",
-      "role": "Reads the corpus (${REMOTE_URL}/corpus) and reads/writes the reader's research (${REMOTE_URL}/research) with the session cookie; the community likewise. Nothing of the research is kept on the machine. Shows a lock or a read-only note for a plan feature the account can't use. A Guide screen walks through the app from the live account and plan. Maintainers get an Admin tab.",
+      "role": "Reads the corpus (${REMOTE_URL}/corpus) and reads/writes the reader's research (${REMOTE_URL}/research) with the SSO access token as a bearer (no cookies); the community likewise. Nothing of the research is kept on the machine. Shows a lock or a read-only note for a plan feature the account can't use. A Guide screen walks through the app from the live account and plan. Maintainers get an Admin tab.",
       "path": "app/"
     },
     {
@@ -40,8 +40,8 @@
     {
       "id": "server",
       "name": "Research server",
-      "runtime": "Hono + Postgres + Better Auth",
-      "role": "Auth (cookie or API token), open sign-up and invites, the role ladder, plan tiers, plan features and per-item rules, the corpus (/corpus), every account's research (/research, row-level security), the community with audiences, Admin endpoints, the hosted MCP (/mcp). Deployed with Docker + Caddy (DEPLOY.md).",
+      "runtime": "Hono + Postgres + jose (verifies the MQ SSO's tokens)",
+      "role": "Auth (SSO access token or API token, verified on every request), accounts, the role ladder, plan tiers, plan features and per-item rules, the corpus (/corpus), every account's research (/research, row-level security), the community with audiences, Admin endpoints, the hosted MCP (/mcp). Deployed with Docker + Caddy (DEPLOY.md).",
       "path": "server/",
       "port": 8100
     },
@@ -49,7 +49,7 @@
       "id": "electron",
       "name": "Desktop",
       "runtime": "Electron",
-      "role": "The desktop window: serves app/dist from a tiny built-in file server on localhost:51789 (a trusted origin) and opens a window at it. No back end, no data files.",
+      "role": "The desktop window: serves app/dist from a tiny built-in file server on localhost:51789 (a trusted origin) and opens a window at it. No back end, no data files; it cannot sign in until the MQ SSO supports desktop clients, and no installers are built.",
       "path": "electron/"
     },
     {
@@ -93,11 +93,11 @@
     "rule": "Roles say what you may do; plans say what you may use and read. Publishing needs both. Everything fails closed.",
     "roles": {
       "ladder": "DATA: table role_levels (name, rank, label, fixed). Seeded reader 0 · student 10 · researcher 20 · scholar 30 · moderator 80 · maintainer 100. reader, moderator and maintainer are FIXED (the staff powers hang on them); learner rungs sit between (rank 1–79) and are the maintainer's to add, rename, re-rank or remove.",
-      "meaning": "A person's standing — what they may DO. A principal carries its role's rank (loaded at sign-in), so guards compare ranks; unknown roles rank below everyone.",
+      "meaning": "A person's standing — what they may DO. A principal carries its role's rank (loaded with the identity on each request), so guards compare ranks; unknown roles rank below everyone.",
       "powers": {
         "publish (submit / propose)": "feature_access 'publish' — researcher by default, the maintainer's choice. Also needs plan feature 'publish' and a signed-in session.",
         "review": "moderator (fixed, session only)",
-        "establish, invite, administer": "maintainer (fixed, session only)"
+        "establish, administer": "maintainer (fixed, session only)"
       },
       "refusal": "401 signed out, 403 role too low. An API token is refused on every staff rung and on publishing: 'an API token can't do this. Sign in to the app instead.'",
       "file": "server/src/roles.ts (requireRole, requireSession), server/src/role-ladder.ts (ladder, requireFeature, audiences)"
@@ -109,9 +109,9 @@
     },
     "planFeatures": {
       "table": "resource_access (kind, key, min_plan). Kinds: 'feature', 'translation', 'lexicon' (migration 0013 replaced the single 'corpus' and 'community' rules). min_plan = a tier, 'free' (= any signed-in account), or NULL (= public, no sign-in). A missing feature rule reads as pro.",
-      "list": "27 features, defined in code (server/src/plan-features.ts) — a new one needs a line there and its routes in the maps; nothing in the database.",
+      "list": "28 features, defined in code (server/src/plan-features.ts) — a new one needs a line there, its routes in the maps, and a migration seeding its rule (a missing rule reads as pro).",
       "groups": {
-        "read (read-assist tools, default free)": "text, translations, search, roots, meanings, follow-root, follow-word, echoes, similar, spelling, wazn, linkages, lens, compare",
+        "read (read-assist tools, default free)": "text, translations, search, roots, meanings, follow-root, follow-word, echoes, similar, spelling, wazn, linkages, lens, compare, readings",
         "interact (the reader's own study, default pro)": "notes, indications, my-meanings, motifs, links, speakers, rules, characters",
         "research (research & publication, default pro)": "cases, publish, community, divergences, ai"
       },
@@ -140,10 +140,10 @@
     }
   },
   "auth": {
-    "accounts": "Created by our own code only (Better Auth's sign-up route is closed): open sign-up (POST /signup, server/src/signup.ts) makes a reader on the free plan with a validated profile — date of birth (age is derived), region (ISO country code), optional gender — at most 5 sign-ups an hour per address; redeeming an invite (POST /invites/redeem, server/src/invites.ts) makes an account at the invite's role (researcher when the maintainer named none). The first maintainer is bootstrapped from the CLI.",
-    "signIn": "Email + password. Magic link is still configured but needs an email transport. Forgotten passwords reset by email through the server's own /reset-password page.",
-    "cookie": "Better Auth session cookie — the app (credentials: 'include'). First-party for the hosted web app; SameSite=None; Secure over HTTPS for an app on localhost.",
-    "apiTokens": "Personal API tokens (mqrg_…, stored as SHA-256; secret shown once) for headless clients — the MCP. Sent as `Authorization: Bearer`, or in the path for the hosted MCP (/mcp/mqrg_…). Made in the app: Account → Connect an AI assistant (needs plan feature 'ai'). A token reads as its user, plan included, and may only propose: it can't publish, review, establish, administer or manage tokens. server/src/api-tokens.ts, session.ts, roles.ts."
+    "accounts": "An account is a name and an email, made the first time a person's SSO token reaches the server (server/src/identity.ts maps the token's `sub` to users.sso_sub; server/src/accounts.ts holds the helpers; migration 0020_sso.sql). A new account is a student on the free plan. A maintainer changes roles in Admin → People. The first maintainer signs in once, then is promoted with `bootstrap <email>`. Authorization (roles, plans, audiences) is ours and unchanged.",
+    "signIn": "The MQ SSO: Keycloak at https://auth.mqadmin.site/realms/mq, public client mq-research-gate, Authorization Code + PKCE (S256). Registration, email verification and the authenticator app are all on the SSO; the app never handles a password or a second factor. The whole app is behind sign-in. Account → Manage your sign-in opens the SSO's account console.",
+    "bearer": "The app (app/src/auth/: manager.ts, boot.ts, fetch.ts, AuthGate.tsx, urls.ts; oidc-client-ts + react-oidc-context) keeps its tokens in sessionStorage only and sends `Authorization: Bearer <access token>` on every call through authFetch. No cookies. The server verifies the token on every request (server/src/oidc.ts, jose: keys by OIDC discovery, issuer, expiry, `azp`, `typ`; an ID token is refused), then session.ts resolves the identity. Settings: OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_ALGORITHMS, CORS_ORIGINS, SSO_RECHECK_DAYS; development only OIDC_DEV_ISSUER + OIDC_DEV_JWKS_FILE (a locally generated signing key for tests and signed-in screenshots, refused in production). Local app address: http://127.0.0.1:8000/research-gate/ (exact: the SSO's redirect addresses). Deployed: https://research-gate.mqadmin.site/, callback at /callback; the public demo https://mqrg.duckdns.org/ (same client, its own redirect URIs). The SSO issues the access token for 15 minutes and the refresh token / session for 7 days: the app renews 2 minutes ahead through its one renew() (keepFresh in fetch.ts, the library's automatic renewal off); only a refusal by the SSO ends the session, a network failure is retried.",
+    "apiTokens": "Personal API tokens (mqrg_…, stored as SHA-256; secret shown once) for headless clients — the MCP. Sent as `Authorization: Bearer`, or in the path for the hosted MCP (/mcp/mqrg_…). A token is accepted only while its owner has signed in through the SSO within SSO_RECHECK_DAYS (default 7; users.sso_seen_at), otherwise 401 `sso_stale`; an unknown or revoked token is 401. Made in the app: Account → Connect an AI assistant (needs plan feature 'ai'). A token reads as its user, plan included, and may only propose: it can't publish, review, establish, administer or manage tokens. server/src/api-tokens.ts, session.ts, roles.ts."
   },
   "corpusCode": {
     "oneCodebase": "corpus-core/src/corpus-db.ts defines CorpusDb {query, one, scalar} (async). Every corpus service (content, roots, linkages, wazn, expressions, echoes, spellings, freetext, similarity, morphology) is written once against it.",
@@ -152,7 +152,7 @@
       "postgres": "pgCorpus(runner) — server/src/corpus/pg-corpus.ts (? → $n)"
     },
     "services": "createCorpusServices(db) in corpus-core/src/corpus-services.ts; warmCorpus builds the memoised indexes (the cloud warms them at startup).",
-    "routes": "corpus-core/src/routes/{content,roots,similarity,echoes,corpus}.ts take (services, entitlements). The research server mounts them at /corpus (server/src/corpus/serve.ts) with the plan filters as entitlements; the tests mount the same builders over quran.db (corpus-core/test/corpus-app.ts).",
+    "routes": "corpus-core/src/routes/{content,roots,similarity,echoes,links,constructions,tools,corpus,readings}.ts take (services, entitlements). The research server mounts them at /corpus (server/src/corpus/serve.ts) with the plan filters as entitlements; the tests mount the same builders over quran.db (corpus-core/test/corpus-app.ts).",
     "portableSql": [
       "GROUP BY every non-aggregated column",
       "a total ORDER BY wherever order is visible",
@@ -160,11 +160,12 @@
       "nullable sort keys NULLS FIRST (ASC) / NULLS LAST (DESC)",
       "Postgres int8 counts normalised to numbers"
     ],
-    "spellingVariants": "corpus-core/src/spellings.ts: a word's variant group ignores case (a vowel mark, never a rasm letter); a hamza seat changed only by what is attached is not a variant. /chapters/:id/variants lists the unusual spellings per āyah (`positions`) and the variant words written the usual way there (`common`); /verses/:key/spelling marks with `here` the spelling that occurrence is written in. The reader's ✍ mark shows a word's other spellings above it."
+    "spellingVariants": "corpus-core/src/spellings.ts: a word's variant group ignores case (a vowel mark, never a rasm letter); a hamza seat changed only by what is attached is not a variant. /chapters/:id/variants lists the unusual spellings per āyah (`positions`) and the variant words written the usual way there (`common`); /verses/:key/spelling marks with `here` the spelling that occurrence is written in. The reader's ✍ mark shows a word's other spellings above it.",
+    "readings": "corpus-core/src/readings.ts: the variant readings (qirāʾāt), one in-memory index built from reading_variants, reading_variant_readers, reading_transmitters and our word segments; routes in routes/readings.ts (/verses/:key/readings, /verses/:key/readings/as/:transmitter, /readings, /readings/summary); verseAs reads reading_verses (an āyah as each transmitter reads it, printed or reconstructed). Lists and counts; never says what a reading means. Draft until reviewed (corpus_meta readings_status, carried into Postgres by the loader)."
   },
   "clients": {
-    "app": "app/src/api/client.ts: CORPUS = ${REMOTE_URL}/corpus. A refused read announces itself (CORPUS_ACCESS_EVENT) and CorpusAccessBanner says why once, at the top: offline / sign in / needs the X plan — and 'Your access has changed, reload' after a sign-in or plan grant. A refused tool (one feature locked) gives a short notice or a lock instead of the whole-app banner.",
-    "mcp": "mcp/src/corpus-client.ts: CorpusReads with remoteReads (HTTP, default) and localReads (MQ_CORPUS=local). 401 → 'create a token', 402 → 'needs the X plan', unreachable → 'set REMOTE_URL or MQ_CORPUS=local'. corpus-core/test/mcp-remote-corpus.test.ts runs every corpus tool on both paths: byte-identical. Tools, prompts and the write boundary: MCP.md.",
+    "app": "app/src/api/client.ts: CORPUS = ${REMOTE_URL}/corpus. A refused read announces itself (CORPUS_ACCESS_EVENT) and CorpusAccessBanner says why once, at the top: offline / sign in / needs the X plan — and 'Your access has changed, reload' after a plan grant. Calls go through authFetch (app/src/auth/fetch.ts). A refused tool (one feature locked) gives a short notice or a lock instead of the whole-app banner.",
+    "mcp": "mcp/src/corpus-client.ts: CorpusReads with remoteReads (HTTP, default) and localReads (MQ_CORPUS=local). 401 → 'create a token', 402 → 'needs the X plan', unreachable → 'set REMOTE_URL or MQ_CORPUS=local'. corpus-core/test/mcp-remote-corpus.test.ts runs every corpus tool on both paths: byte-identical. Tools, prompts and the write boundary: MCP.md. Variant readings: get_readings, list_readings, readings_summary, read_ayah_as (read-only; the readings plan feature).",
     "mcpEnv": {
       "REMOTE_URL": "research server (default http://localhost:8100)",
       "REMOTE_TOKEN": "a personal API token",
@@ -174,18 +175,6 @@
     "mcpHosted": "https://<domain>/mcp with `Authorization: Bearer mqrg_…` (Claude Code, Cursor), or https://<domain>/mcp/mqrg_… for clients that take only a URL (Claude's custom connectors). Stateless; reaches the corpus and research routes in-process with the caller's token."
   },
   "remoteEndpoints": [
-    {
-      "method": "POST",
-      "path": "/signup",
-      "role": null,
-      "note": "public: open sign-up — a free reader with a profile; rate-limited"
-    },
-    {
-      "method": "POST",
-      "path": "/invites/redeem",
-      "role": null,
-      "note": "the invite code is the credential; creates the account with a password at the invite's role"
-    },
     {
       "method": "GET",
       "path": "/me",
@@ -310,7 +299,7 @@
     },
     {
       "method": "POST",
-      "path": "/claims/:id/versions/:v/establish, /invites",
+      "path": "/claims/:id/versions/:v/establish",
       "role": "maintainer, session only"
     },
     {
@@ -340,9 +329,9 @@
     },
     {
       "method": "GET",
-      "path": "/health, /reset-password, /signed-in",
+      "path": "/health",
       "role": null,
-      "note": "health check; the password-reset page; the magic-link landing page"
+      "note": "health check"
     },
     {
       "method": "GET",
@@ -447,6 +436,30 @@
       "note": "the roots the first n āyāt of a sūrah share with its last n (n 1 to 10, lowered so the ends never overlap), each with its places, how close the match is, and its count in the Book; rarest first"
     },
     {
+      "method": "GET",
+      "path": "/corpus/verses/:key/readings",
+      "role": "any (plan feature: readings)",
+      "note": "an āyah's variant readings by word (?pos= one word): our word, each reading, its kind, what the lookup found, who reads it; wordCount so the app lights a word only where text and grammar agree"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/readings",
+      "role": "any (plan feature: readings)",
+      "note": "every variant reading in Book order, filtered by kind, effect, transmitter, root, chapter, āyah; pronunciation-only kinds counted in hidden unless pronunciation=1; counts per filter"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/readings/summary",
+      "role": "any (plan feature: readings)",
+      "note": "counts by kind, effect, transmitter and sūrah; the draft status and the sources with the CC BY-SA 4.0 credit"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/verses/:key/readings/as/:transmitter",
+      "role": "any (plan feature: readings)",
+      "note": "the whole āyah as one transmitter (1–14) reads it: basis printed (the King Fahd Complex text as printed, with his own āyah numbers and where his āyāt end), reconstructed (rebuilt from the at-Taysīr dataset, marked so, with what it leaves out and how far the method falls from print) or hafs (our text); differs numbers the words that differ from Ḥafṣ"
+    },
+    {
       "method": "GET|PUT|DELETE",
       "path": "/research/revisions",
       "role": "any — your own (plan features: cases, my-meanings, indications)",
@@ -523,9 +536,9 @@
     },
     {
       "id": "deploy",
-      "title": "Deployable: Docker on a VPS, HTTPS, SMTP password reset",
+      "title": "Deployable: Docker on a VPS, HTTPS, sign-in through the MQ SSO",
       "status": "done",
-      "summary": "Image build, config refusal, migrations on start, corpus load in the container, HTTPS via Caddy, reset flow, backup. deploy/update.sh pulls, backs up, rebuilds and waits for health."
+      "summary": "Image build, config refusal, migrations on start, corpus load in the container, HTTPS via Caddy, backup. deploy/update.sh pulls, backs up, rebuilds and waits for health."
     },
     {
       "id": "research-cloud",
@@ -562,11 +575,10 @@
       "summary": "Caddy carries the built app (deploy/web.Dockerfile) and serves it at https://<domain>/, proxying every other path to the server; the server always trusts its own public origin. The MCP runs at /mcp over streamable HTTP with the token as a Bearer header or in the path. The site and the MCP carry the project logo."
     },
     {
-      "id": "signup",
-      "title": "Open sign-up",
+      "id": "sso",
+      "title": "Sign-in through the MQ SSO",
       "status": "done",
-      "commit": "86fbb41",
-      "summary": "Anyone can create a free reader account (POST /signup, migration 0012: date of birth, region, optional gender). Better Auth's own sign-up route stays closed; invites still work. Admin → People shows region, age and join date."
+      "summary": "Keycloak at auth.mqadmin.site (Authorization Code + PKCE); the app sends the access token as a bearer, the server verifies it on every request and maps `sub` to an account (migration 0020). No passwords, sign-up, invites, mailer or cookie of our own. A new account is a student on the free plan."
     },
     {
       "id": "plan-features",
@@ -580,7 +592,7 @@
       "title": "Tokens can't publish or review",
       "status": "done",
       "commit": "a965f35",
-      "summary": "requireRole refuses a token on every staff rung; both publishing routes require a signed-in session. Migration 0014 sets invites.role's default to researcher."
+      "summary": "requireRole refuses a token on every staff rung; both publishing routes require a signed-in session. Personal API tokens are also refused once their owner has not signed in through the SSO within SSO_RECHECK_DAYS."
     },
     {
       "id": "guide",
@@ -644,6 +656,12 @@
       "summary": "2026-11-22: thirty silent clips of the real screens in use, played in place from the Guide, from the help mark ? beside each screen's title and each Study menu entry, and from Home. (The mark replaced a labelled button under each heading on the day it shipped: the maintainer found that placement non-standard.) The tool screens now share one heading: Vault, Investigate and Compare are centred like the rest, their New and Create actions are the filled primary button at the left, and the space under a heading is the same on every screen. Found while making them and fixed: a per-form meaning never showed in the reader or the word menu for a word with a prefix or suffix, because the reader looked it up by the whole word (بِسْمِ) while the editor saves it by the stem (سْمِ), which is more than half the words of the Book; a word now carries its stem as `form`. The indication editor marked every form of a lemma as tapped; it marks the one tapped. The Propose dialog and the Guide said nothing is visible until a reviewer approves, while a proposed reading shows to its audience at once, marked proposed; the wording now says what happens (DESIGN.md too). The Guide said ↑ sends a reading; a reading goes by ◈ Propose to community, and ↑ asks an open question. Dialogue's example root is ظنن, as the corpus has it. A trail of one hop reads 1 hop. The audience picker in the Propose dialog reads Who can see it."
     },
     {
+      "id": "readings",
+      "title": "The variant readings",
+      "status": "done (draft)",
+      "summary": "2026-11-29: where the seven readers' fourteen transmitters read a word otherwise than Ḥafṣ, from at-Taysīr compared with the King Fahd Complex texts, built by corpus-core/scripts/qiraat-build.mjs into three quran.db tables (reading_transmitters, reading_variants, reading_variant_readers) and loaded into Postgres with the readings_* corpus_meta keys. Served at /corpus/verses/:key/readings, /corpus/readings and /corpus/readings/summary behind the new read-assist feature readings (migration 0019, free; 28 features). Study → Readings (In the Book) lists and counts them: chips for kind, what the lookup found and who reads it, a root and a sūrah filter, pronunciation-only readings hidden until shown; a place opens the reader with the āyah's Readings tab and leaves Back to Readings. The Links panel is five tabs. A root's page says how many readings touch it. The MCP gained get_readings, list_readings and readings_summary. Parity covers the new routes. A draft until reviewed. Then a whole āyah in another reading: a fourth table, reading_verses (81,068 rows), holds every āyah as each of the thirteen other transmitters reads it, the King Fahd Complex text as printed for seven (their own āyah numbers and breaks kept) and for the six without a text a reconstruction from their complete at-Taysīr reading, with no rule of usage added from outside the data (the dataset's own disclaimer is shown with it; rebuilt the same way, the seven printed ones match print in 88.8–99.9% of words, against 87.4–99.2% for our Ḥafṣ text unchanged). Served at /corpus/verses/:key/readings/as/:transmitter; the reader's Readings tab has Read this āyah as… (fourteen transmitters in one grid, the differing words lit, the printed texts in the Complex's own fonts, Reconstructed marked); the MCP gained read_ayah_as. Then everything not confirmed is marked: one vocabulary (READING_MARKS in corpus-core/src/readings.ts) for converted Arabic, no Arabic, at-Taysīr only / the Complex's text only, the Complex's text reading otherwise (with his printed word, per transmitter: reading_variant_readers gained taysir, kfgqpc_arabic, compared, listed) or not compared (about 150 differences that are only how a softened hamza is encoded are not called disagreements), an effect matched by spelling and not checked in context, by a rule, not found or reviewed, more than one reading listed (with the others), unpaired printed words, an āyah with no printed word, and the four āyāt where no word is lit; the routes return them as marks and /readings/summary counts each (unconfirmed). The conversion of transliteration to Arabic is checked for plausibility (letters line up again; no shape around an alif or hamza that no printed text has): 206 of 3,411 fail and show as transliteration only, 33 are respelt as our text spells a long vowel before a hamza, and the class behind 37:130's أَالْ (a word-opening hamza with a long ā) is fixed. A reconstruction's note is two lines with more in place. The seven fonts' terms of use are not confirmed. 2026-12-02: quran.com's qirāʾāt data (Quran Foundation API, archived by the kit in quran-db-kit/data/qiraat) became a third witness for the seven. The build sets each reading of ours on a word it lists against its readings (loosely, since its Arabic is typed by hand) and records per transmitter whether it gives him the same reading (reading_variant_readers.qf: agrees 7,408, its Ḥafṣ reading 83, another reading 17, not compared 167); checked gained three-sources (1,125 readings). It adds no reading, its translations, explanations and categories are not used, and the 662 times it gives a transmitter a reading we do not list are a review list in sources/ (reading_qf_only), not shown. The three readers beyond the seven wait on the data's terms of use."
+    },
+    {
       "id": "next",
       "title": "Billing provider",
       "status": "todo",
@@ -678,9 +696,9 @@
       "why": "2026-09-29: decide per feature what each plan may use, instead of one corpus switch. Defaults make every read-assist tool free to any signed-in account and keep the reader's own study and publishing on Pro. Read-only rather than hidden, so what a reader made stays visible when a plan lapses. Features are defined in code, so a new one needs no migration."
     },
     {
-      "id": "open-signup",
-      "decision": "Anyone can create a free reader account; an invite brings someone in at the invite's role.",
-      "why": "2026-09-29. Accounts are still created only by our own code (Better Auth's sign-up route stays closed), so the profile is validated before the account exists and sign-ups are rate-limited per address."
+      "id": "sso-bearer-sign-in",
+      "decision": "Sign-in is the MQ SSO, with bearer tokens verified on every request, not a cookie session of our own.",
+      "why": "2026-12-01: the SSO is the organisation's single place for accounts and enforces a second factor, so no second sign-in door may exist beside it (no passwords, sign-up, invites or reset of our own). Its spec requires bearer tokens. A cookie of our own would outlive an SSO sign-out or a disabled account; a verified token cannot. Personal API tokens stay for the MCP but are accepted only while their owner has signed in through the SSO within SSO_RECHECK_DAYS. Replaces open sign-up and invites (2026-09-29)."
     },
     {
       "id": "tokens-suggest-only",
@@ -690,7 +708,7 @@
     {
       "id": "hosted-web-and-mcp",
       "decision": "The web app and the MCP are served from the research server's own address.",
-      "why": "2026-09-28: nothing to install. Opening https://<domain>/ is the whole app, with an ordinary first-party sign-in cookie; an AI client connects to /mcp with a URL and a token. The stdio MCP stays for local and offline (MQ_CORPUS=local) use."
+      "why": "2026-09-28: nothing to install. Opening https://<domain>/ is the whole app, behind the SSO sign-in; an AI client connects to /mcp with a URL and a token. The stdio MCP stays for local and offline (MQ_CORPUS=local) use."
     },
     {
       "id": "corpus-to-postgres",
@@ -746,7 +764,7 @@
     {
       "id": "no-local-server",
       "decision": "No local server: the research server is the only server.",
-      "why": "The maintainer's call, 2026-09-28 (keep things tidy): once research moved to the account, the local server (server/ on :8000, /api/v1) served only a health check and the desktop window. Removed its entry, its routes app, run-dev scripts and the Electron server bundle; the desktop app serves app/dist itself and ships no quran.db. npm run dev starts the research server and the web app; npm start previews the build on :8000. The corpus code stays — renamed server/ → corpus-core/ (the research server runs it)."
+      "why": "The maintainer's call, 2026-09-28 (keep things tidy): once research moved to the account, the local server (server/ on :8000, /api/v1) served only a health check and the desktop window. Removed its entry, its routes app, run-dev scripts and the Electron server bundle; the desktop app serves app/dist itself and ships no quran.db. npm run dev starts the research server and the web app; npm start previews the build on :8000 (the app's address for dev and start alike is http://127.0.0.1:8000/research-gate/). The corpus code stays — renamed server/ → corpus-core/ (the research server runs it)."
     },
     {
       "id": "rename-folders",
@@ -842,6 +860,16 @@
       "id": "a-screen-is-titled-as-its-menu-names-it",
       "decision": "A screen's title is the name its menu entry or tab uses: Roots, Compare, Vault, Investigate, Motifs.",
       "why": "The titles had been The Roots, Comparisons, The Vault, The Case Archive and بُيوت, so a reader chose one name and landed on another. The maintainer, 2026-11-22, asked for the menu to be renamed if that was easier; it was not, because the menu is drawn in fourteen clips and the titles in two, so the titles were renamed and those two clips corrected."
+    },
+    {
+      "id": "a-hamza-more-or-less-is-a-real-variant",
+      "decision": "A hamza more or less is a real variant (hamza-added, hamza-dropped), never pronunciation. A narrow rule decides only the general softening of a transmission (Warsh, as-Sūsī) and a hamza where two meet; the lookup's own result is kept beside it (lookup_effect in the build) and the app shows what decided each effect (effect_by).",
+      "why": "The method builds meaning from the root: Ḥafṣ's نَبِيّ hides the third root letter that Nāfiʿ's نَبِيء writes, so a hamza is a letter of the word, not a sound. At-Taysīr states the general softening once as a rule, which leaves thousands of KFGQPC-only rows the lookup cannot find; the maintainer approved deciding those by a named rule on condition that the lookup's result stays reviewable and a collision with another root holds the rule back."
+    },
+    {
+      "id": "quran-com-is-a-witness-not-a-source-of-readings",
+      "decision": "Quran.com's qirāʾāt data checks the seven readers' readings we already have; it adds no reading, and its translations, explanations, commentary and A/B categories are not used. Per transmitter of a reading the corpus keeps only a verdict (qf: agrees, as-hafs, otherwise, not-compared); what it gives a transmitter and we do not list stays in the maintainer's review list. The three readers beyond the seven are not shown yet.",
+      "why": "The maintainer, 2026-12-02, chose the check on the seven first. Its data is a selection (it covers about a fifth of the words where we have a non-pronunciation reading) and its Arabic is typed by hand, so it cannot replace at-Taysīr and the printed texts; but it is independent, and on the words it lists it gives the same transmitter the same reading 7,408 times against 100 where it differs. Its explanations say what a reading means and its category B calls a difference 'orthographic, same meaning', which the readings tools never do and which contradicts a hamza being a real variant. No licence is recorded for the data, so its own wording is kept out of what readers see until its terms are confirmed."
     }
   ],
   "fileMap": [
@@ -864,6 +892,22 @@
     {
       "path": "corpus-core/src/{content,roots,linkages,wazn,expressions,echoes,spellings,freetext,morphology}.ts, similarity/",
       "purpose": "the corpus services, async, portable SQL"
+    },
+    {
+      "path": "corpus-core/src/readings.ts, routes/readings.ts",
+      "purpose": "the variant readings index and its four routes (an āyah's, an āyah as one transmitter reads it, the list with filters, the counts)"
+    },
+    {
+      "path": "corpus-core/scripts/qiraat-build.mjs, qiraat-lib.mjs",
+      "purpose": "builds the variant readings from at-Taysīr and the KFGQPC texts into a test database, checks them against quran.com's data (step 3b; --no-quran-com leaves it out), and with --into-corpus writes them into quran.db (draft)"
+    },
+    {
+      "path": "app/src/screens/Readings.tsx, app/src/lib/readings.ts",
+      "purpose": "Study → Readings, and the words the screen and the reader's Readings tab use for a reading"
+    },
+    {
+      "path": "app/public/fonts/kfgqpc/",
+      "purpose": "the King Fahd Complex's own fonts (woff2) for its seven printed texts of the other transmissions, used by Read this āyah as…; their terms of use are not yet confirmed"
     },
     {
       "path": "corpus-core/src/routes/{content,roots,similarity,echoes,corpus}.ts",
@@ -910,12 +954,16 @@
       "purpose": "the role ladder, requireFeature (publishing's role), audiences"
     },
     {
-      "path": "server/src/auth.ts, signup.ts, invites.ts, mailer.ts, reset-page.ts",
-      "purpose": "Better Auth (password + magic link); open sign-up; invites; email; the password-reset page"
+      "path": "server/src/oidc.ts, identity.ts, accounts.ts",
+      "purpose": "verifying the SSO's access token (jose); mapping `sub` to an account (users.sso_sub); account helpers"
     },
     {
       "path": "server/src/api-tokens.ts, session.ts",
-      "purpose": "personal API tokens; bearer-or-cookie sessions"
+      "purpose": "personal API tokens (with the SSO recheck); resolving the identity of each bearer request"
+    },
+    {
+      "path": "app/src/auth/",
+      "purpose": "sign-in: manager.ts (oidc-client-ts, sessionStorage), boot.ts, fetch.ts (authFetch adds the bearer), AuthGate.tsx, urls.ts"
     },
     {
       "path": "server/src/admin.ts",
@@ -938,12 +986,12 @@
       "purpose": "the research queries (ResearchStore), its routes, the AI boundary for token requests, binding a request to its user (role, app.user_id, search_path), the driver, /research with the per-request transaction"
     },
     {
-      "path": "server/src/access-cli.ts, set-plan-cli.ts, bootstrap-cli.ts, set-password-cli.ts, test-users-cli.ts",
-      "purpose": "npm run access (the scripted twin of the Admin tab), plan grants, the first maintainer, passwords, test logins from a CSV"
+      "path": "server/src/access-cli.ts, set-plan-cli.ts, bootstrap-cli.ts",
+      "purpose": "npm run access (the scripted twin of the Admin tab), plan grants, the first maintainer (an account that has signed in once)"
     },
     {
-      "path": "server/migrations/0001–0014",
-      "purpose": "the schema's source of truth: 0001 community tables · 0002 auth · 0003–0004 claim reviews · 0005 plans · 0006–0007 resource rules · 0008 API tokens · 0009 roles + audiences · 0010 research under RLS · 0011 research without files · 0012 sign-up profile · 0013 plan features · 0014 invite role default"
+      "path": "server/migrations/0001–0020",
+      "purpose": "the schema's source of truth: 0001 community tables · 0002 auth · 0003–0004 claim reviews · 0005 plans · 0006–0007 resource rules · 0008 API tokens · 0009 roles + audiences · 0010 research under RLS · 0011 research without files · 0012 sign-up profile · 0013 plan features · 0014 invite role default · 0015–0019 sync leftovers dropped, links, rules, revisions, readings feature · 0020 SSO (users.sso_sub, sso_seen_at; sign-up profile dropped)"
     },
     {
       "path": "app/src/api/client.ts",
@@ -963,7 +1011,7 @@
     },
     {
       "path": "app/src/components/AccountSheet.tsx, AccountButton.tsx",
-      "purpose": "the account panel: sign in, create an account, redeem an invite, reset link, invites, Connect an AI assistant (tokens)"
+      "purpose": "the account panel: name, email, role, a link to manage the sign-in at the SSO, sign out, Connect an AI assistant (tokens)"
     },
     {
       "path": "app/src/components/AudiencePicker.tsx",
@@ -999,7 +1047,7 @@
     },
     {
       "path": "server/test/*.test.ts",
-      "purpose": "PGlite tests: access, admin, api-tokens, audience, claims, corpus-migrate, corpus-parity, hardening, invites, research-store, research-cloud, signup, submissions, …"
+      "purpose": "PGlite tests: access, admin, api-tokens, audience, claims, corpus-migrate, corpus-parity, hardening, research-store, research-cloud, sso, cors, submissions, …"
     },
     {
       "path": "electron/main.mjs",
@@ -1133,18 +1181,20 @@
     "Submissions have an audience but no review UI in the app yet (claims do).",
     "Redaction and tombstones: the redactions table exists, nothing writes it.",
     "Deleting an account (and its research) from the app.",
-    "Upgrade vitest 2 → current (dev-only advisories)."
+    "Upgrade vitest 2 → current (dev-only advisories).",
+    "For the SSO's owner: whether refresh tokens are issued, and the session lifetimes.",
+    "For the SSO's owner: a way to ask the SSO whether a user still exists, so API tokens need not rely on the 7-day sign-in rule (SSO_RECHECK_DAYS).",
+    "For the SSO's owner: desktop (Electron) client support, so the desktop window can sign in."
   ],
   "deployment": {
     "guide": "DEPLOY.md",
     "shape": "One Linux VPS, docker compose (deploy/): Postgres 16 + the research server (server/Dockerfile) + Caddy (automatic HTTPS), which also carries the built web app (deploy/web.Dockerfile) and serves it at https://<domain>/, proxying every other path to the server. Only 80/443 exposed.",
-    "container": "entrypoint: serve (config check → migrations → server) | migrate | corpus-migrate | corpus-parity | bootstrap | set-password | set-plan | test-users | access | smoke",
+    "container": "entrypoint: serve (config check → migrations → server) | migrate | corpus-migrate | corpus-parity | bootstrap | set-plan | access | smoke",
     "update": "deploy/update.sh — pulls main (or a named branch), backs up, rebuilds and waits for health.",
-    "safety": "NODE_ENV=production refuses to start without a real AUTH_SECRET, DATABASE_URL, an https REMOTE_BASE_URL, or with SMTP chosen but unset (config.ts deployProblems).",
-    "cookies": "The hosted web app is on the server's own address, so its sign-in is a first-party cookie and the server always trusts its own public origin. For an app on localhost or the desktop window, the session cookie is SameSite=None; Secure over HTTPS.",
-    "email": "SMTP (nodemailer, src/mailer.ts): password reset (app: Account → Email me a reset link → the server's /reset-password page) and magic links. console transport prints them.",
+    "safety": "NODE_ENV=production refuses to start without DATABASE_URL, an https REMOTE_BASE_URL or an https OIDC_ISSUER, or with a development-only OIDC_DEV_* setting present (config.ts deployProblems).",
+    "signIn": "Through the MQ SSO; the server keeps no secret for it, only the issuer and client id (OIDC_ISSUER, OIDC_CLIENT_ID). The app is served at https://research-gate.mqadmin.site/ (and the public demo at https://mqrg.duckdns.org/) with its callback at /callback; the SSO returns only to those exact addresses. The server always allows its own origin (CORS); CORS_ORIGINS adds others. No cookies, no mail.",
     "backups": "deploy/backup.sh — nightly pg_dump, 14 days; copy off the machine.",
-    "appBuild": "The hosted web app is built by docker compose with the right address. The desktop app and a local `npm start` learn it at build time: VITE_REMOTE_URL=https://<domain>."
+    "appBuild": "The hosted web app is built by docker compose with the right address. A local `npm start` or the desktop window learns it at build time: VITE_REMOTE_URL=https://<domain>."
   },
   "clips": {
     "what": "Thirty short silent animations of the real screens in use, one per feature and a one-minute tour. Each shows a tool finding and counting and a reader deciding; none states a meaning; every word and number in them comes from the corpus.",

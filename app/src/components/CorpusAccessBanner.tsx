@@ -1,7 +1,7 @@
 // Why the Qur'an text isn't showing — said once, at the top, instead of by every screen.
 //
 // The corpus is read from the research server and is plan-gated (api/client.ts). When a read is
-// refused (sign in / needs a plan) or can't reach the server, the client announces it and this
+// refused (needs a plan) or can't reach the server, the client announces it and this
 // banner explains what to do. It hides again on the next successful read. The screens themselves
 // just see an error and show their usual empty state underneath.
 
@@ -34,7 +34,7 @@ export function CorpusAccessBanner() {
 
   if (state.kind === "ok") return null;
 
-  // Signed in, or given a plan, since the refusal: the screens already gave up, so say so and
+  // Given a plan since the refusal: the screens already gave up, so say so and
   // offer the reload that re-reads everything, rather than a stale "needs a plan".
   if (state.kind !== "offline" && refusedAs.current !== null && accessKey(me) !== refusedAs.current) {
     return (
@@ -52,7 +52,6 @@ export function CorpusAccessBanner() {
 
   const title =
     state.kind === "offline" ? "The Qur'an text can't be loaded"
-    : state.kind === "signin" ? "Sign in to read and study — your research is in your account"
     : `Reading this needs the ${state.plan ?? "right"} plan`;
 
   return (
@@ -64,7 +63,7 @@ export function CorpusAccessBanner() {
       <div className="corpus-banner-actions">
         {state.kind !== "offline" && (
           <button className="ctl primary" onClick={() => window.dispatchEvent(new Event(OPEN_ACCOUNT_EVENT))}>
-            {state.kind === "signin" ? "Sign in" : "Your account"}
+            Your account
           </button>
         )}
         <button className="ctl" onClick={() => window.location.reload()}>Try again</button>

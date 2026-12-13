@@ -1,7 +1,8 @@
 // Typed client for the Qur'an corpus.
 //
-// The corpus is read from the research server's `/corpus` (Postgres). Reading it is a plan-gated RESOURCE: the server may answer 401 (sign in) or 402
-// (needs a plan), and without a network there is no corpus at all. Rather than every screen
+// The corpus is read from the research server's `/corpus` (Postgres), as the signed-in reader
+// (authFetch carries the SSO token). Reading it is a plan-gated RESOURCE: the server may answer
+// 402 (needs a plan), and without a network there is no corpus at all. Rather than every screen
 // handling that, a refused or unreachable read announces itself once (`corpus-access` event) and
 // CorpusAccessBanner explains it; the calling screen just sees an ApiError as before.
 
@@ -15,7 +16,9 @@ import type {
   OccurrenceKind, Occurrences, SpellingList, SpellingGroup, SpeechOpeners, AyahPronouns, WordingCheck, AyahDiff,
   RootSpread, Supplications, SupplicationOpening, SurahFrame,
 } from "./types";
+import type { AyahAs, AyahReadings, ReadingList, ReadingQuery, ReadingSummary } from "./types";
 import { REMOTE_URL } from "./remote";
+import { authFetch } from "../auth";
 
 const CORPUS = `${REMOTE_URL}/corpus`;
 
@@ -31,7 +34,6 @@ export class ApiError extends Error {
 /** Why a corpus read didn't happen — what CorpusAccessBanner shows. */
 export type CorpusAccessState =
   | { kind: "ok" }
-  | { kind: "signin"; plan: string | null; message: string }
   | { kind: "upgrade"; plan: string | null; message: string }
   | { kind: "offline"; message: string };
 
@@ -48,7 +50,7 @@ export function announcePlanLock(message: string): void {
   window.dispatchEvent(new CustomEvent<string>(PLAN_LOCK_EVENT, { detail: message }));
 }
 let last: CorpusAccessState["kind"] = "ok";
-/** Also used by the research client (persistence/db.ts) for sign-in / offline — never for "ok". */
+/** Also used by the research client (persistence/db.ts) when it is offline — never for "ok". */
 export function announceAccess(state: CorpusAccessState): void { announce(state); }
 function announce(state: CorpusAccessState): void {
   if (state.kind === last && state.kind === "ok") return;   // don't spam a stream of successes
@@ -68,25 +70,26 @@ function qs(params: Record<string, unknown>): string {
 async function corpusFetch(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    // credentials: the session cookie decides which plan-gated resources this reader sees
-    res = await fetch(`${CORPUS}${path}`, { ...init, credentials: "include" });
+    // the token decides which plan-gated resources this reader sees
+    res = await authFetch(`${CORPUS}${path}`, init);
   } catch {
     announce({ kind: "offline", message: "The Qur'an text comes from the research server, which can't be reached — you may be offline." });
     throw new ApiError(0, `cannot reach the corpus at ${CORPUS}`);
   }
-  if (res.status === 401 || res.status === 402) {
+  // signed out meanwhile (the session ended): the sign-in bar over the app says so
+  if (res.status === 401) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(401, body.detail ?? "You are signed out. Sign in again to read.");
+  }
+  if (res.status === 402) {
     const body = (await res.json().catch(() => ({}))) as { detail?: string; plan?: string | null; feature?: string };
     // One locked TOOL (search, echoes, …) is that tool's business: a short notice, not the banner
-    // that says the Qur'an itself can't be read. Only the text (or an older server) is that.
+    // that says the Qur'an itself can't be read. Only the text is that.
     if (body.feature && body.feature !== "text") {
       announcePlanLock(body.detail ?? "This feature needs a higher plan.");
       throw new ApiError(res.status, body.detail ?? `${init.method ?? "GET"} ${path} → ${res.status}`);
     }
-    announce({
-      kind: res.status === 401 ? "signin" : "upgrade",
-      plan: body.plan ?? null,
-      message: body.detail ?? (res.status === 401 ? "Sign in to read the corpus." : "Reading this needs a plan."),
-    });
+    announce({ kind: "upgrade", plan: body.plan ?? null, message: body.detail ?? "Reading this needs a plan." });
     throw new ApiError(res.status, body.detail ?? `${init.method ?? "GET"} ${path} → ${res.status}`);
   }
   announce({ kind: "ok" });
@@ -198,6 +201,19 @@ export const api = {
    *  for, `sort` "alpha" = by the Arabic alphabet instead of most places first */
   spellings: (q: { kind?: string; q?: string; sort?: "alpha"; limit?: number; offset?: number } = {}) => get<SpellingList>("/spellings", q),
   spellingGroup: (key: string) => get<SpellingGroup>(`/spellings/${encodeURIComponent(key)}`),
+  /** the variant readings (qirāʾāt), filtered and paged in Book order; pronunciation-only kinds
+   *  are left out (counted in `hidden`) unless asked */
+  readings: (q: ReadingQuery = {}) => get<ReadingList>("/readings", {
+    kind: q.kinds?.length ? q.kinds.join(",") : undefined, effect: q.effects?.length ? q.effects.join(",") : undefined,
+    transmitter: q.transmitters?.length ? q.transmitters.join(",") : undefined, root: q.root, chapter: q.chapter, q: q.q,
+    pronunciation: q.pronunciation ? 1 : undefined, limit: q.limit, offset: q.offset,
+  }),
+  readingsSummary: () => get<ReadingSummary>("/readings/summary"),
+  /** one āyah's readings, by word (pronunciation-only kinds included) */
+  verseReadings: (key: string) => get<AyahReadings>(`/verses/${encodeURIComponent(key)}/readings`),
+  /** one whole āyah as one transmitter (id 1–14) reads it: printed, reconstructed, or for Ḥafṣ our text */
+  verseReadingAs: (key: string, transmitter: number) =>
+    get<AyahAs>(`/verses/${encodeURIComponent(key)}/readings/as/${transmitter}`),
   /** `roots` = extra opener roots the reader added (Arabic letters), beyond ق و ل and ن د و */
   speechOpeners: (chapter: number, roots: string[] = []) =>
     get<SpeechOpeners>(`/chapters/${chapter}/speech-openers`, { roots: roots.length ? roots.join(",") : undefined }),

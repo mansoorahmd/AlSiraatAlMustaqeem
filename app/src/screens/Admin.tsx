@@ -13,11 +13,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { admin, type Tier, type Rule, type AdminUser, type AdminResources, type Role, type RoleLevel } from "../api/admin";
 import { useMe, refreshMe } from "../hooks/useMe";
 import { useFeatureCatalog, refreshFeatureCatalog } from "../lib/features";
-import { regionName, ageFrom } from "../lib/regions";
 
 /** What the fixed rungs do — the learner rungs between them are the maintainer's to define. */
 const FIXED_HINT: Record<string, string> = {
-  reader: "reads", moderator: "reviews", maintainer: "administers",
+  reader: "reads", student: "every new account", moderator: "reviews", maintainer: "administers",
 };
 
 /** "none" = no per-item rule (the item needs only what the corpus needs). */
@@ -305,12 +304,7 @@ function UserRow({ u, tiers, roles, meId, onSaved }: { u: AdminUser; tiers: Tier
         <strong>{u.displayName || u.email}</strong>
         {u.displayName && <span className="admin-sub">{u.email}</span>}
         {u.id === meId && <span className="admin-sub">(you)</span>}
-        {(u.region || u.birthDate || u.gender) && (
-          <span className="admin-sub">
-            {[u.region && regionName(u.region), u.birthDate && `age ${ageFrom(u.birthDate)}`, u.gender,
-              `joined ${new Date(u.createdAt).toLocaleDateString()}`].filter(Boolean).join(" · ")}
-          </span>
-        )}
+        <span className="admin-sub">joined {new Date(u.createdAt).toLocaleDateString()}</span>
       </span>
       {editing ? (
         <div className="admin-edit">
@@ -404,7 +398,7 @@ export function Admin() {
     return (
       <div className="sheet home">
         <section className="home-card">
-          <p className="home-empty">The admin screen is for maintainers. Sign in with a maintainer account to use it.</p>
+          <p className="home-empty">The admin screen is for maintainers.</p>
         </section>
       </div>
     );
@@ -423,8 +417,8 @@ export function Admin() {
 
       <section className="home-card">
         <h2 className="home-card-title">Roles</h2>
-        <p className="acct-hint">A person's standing — what they may <em>do</em>. Reader, moderator (review) and
-          maintainer (administer) are fixed; add learner rungs such as student or scholar between them (rank 1–79).
+        <p className="acct-hint">A person's standing — what they may <em>do</em>. Reader, student (where everyone starts),
+          moderator (review) and maintainer (administer) are fixed; add learner rungs such as scholar between them (rank 1–79).
           A higher rank can do everything a lower one can.</p>
         <ul className="admin-list">
           {roles.map((r) => <RoleRow key={r.name} role={r} onSaved={load} />)}
@@ -513,8 +507,8 @@ export function Admin() {
 
       <section className="home-card">
         <h2 className="home-card-title">People <span className="admin-count">{users.length}</span></h2>
-        <p className="acct-hint">Role is what someone may do; plan is what they've paid for. New people join
-          by invite (Account → Invite a researcher).</p>
+        <p className="acct-hint">Role is what someone may do; plan is what they've paid for. People appear here
+          once they have signed in through the MQ SSO, as Student on the Free plan.</p>
         <ul className="admin-list">
           {users.map((u) => <UserRow key={u.id} u={u} tiers={tiers} roles={roles} meId={me!.id} onSaved={load} />)}
         </ul>

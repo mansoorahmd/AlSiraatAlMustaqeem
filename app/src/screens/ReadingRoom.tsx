@@ -43,7 +43,7 @@ export function ReadingRoom() {
         <p className="error-note" role="alert">
           {chapters.error.message.startsWith("cannot reach")
             ? "The Qur'an text comes from the research server, which can't be reached right now. Check your connection and try again."
-            : "The research server didn't send the list of sūrahs. If you're signed out, sign in (top right) and try again."}
+            : "The research server didn't send the list of sūrahs. If you were signed out, sign in again (the bar at the top) and try again."}
           {" "}({chapters.error.message})
         </p>
       )}

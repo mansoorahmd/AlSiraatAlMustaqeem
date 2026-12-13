@@ -6,7 +6,8 @@
 > organic Qur'anic methodology, made tactile.
 
 **Stack:** React + Vite + TypeScript SPA (`app/`) over the research server (`server/`, Hono +
-Postgres + Better Auth), which holds the corpus, every account's research and the community.
+Postgres; people sign in through the MQ SSO), which holds the corpus, every account's research and the community.
+The whole app is behind that sign-in.
 An MCP server (`mcp/`) lets an AI study with the reader. Architecture, commands and the standing
 UI rules are in `CLAUDE.md`; the server in `SERVER.md`.
 
@@ -202,8 +203,10 @@ era survive in the code:
 - **`local_id`, `GET /pull`, `sync_cursors`** (a device identity minted before sign-in; a
   cursor walk that mirrored the community into the reader's file) → removed in migration 0015.
   The `seq` columns on the community tables are what is left of the pull streams.
-- **Invite-only, magic-link sign-in** → open sign-up as a free reader, email + password;
-  invites remain as the way to bring someone in at a higher role.
+- **Invite-only, magic-link sign-in, then open sign-up with passwords** → the MQ SSO: accounts,
+  registration and the second factor live there, the app holds no passwords, and the server checks
+  the SSO's bearer token on every request. A new account is a student on the free plan; a maintainer
+  changes roles in Admin → People (`SERVER.md`).
 - **Corpus as signed patch files only** → the corpus is served from Postgres; the patch channel
   still exists for `quran.db` (`CORPUS.md`).
 - **"Phase 2 / 4 / 5"** in code comments refers to the original build order of this layer (the
@@ -235,14 +238,14 @@ Detail is in git; this is the shape of the arc.
 - **Backend port + desktop (Aug 2026)** — the Python/FastAPI backend ported to TypeScript and
   proven by golden-parity tests; the Electron shell.
 - **Shared research (Aug 2026)** — the corpus patch channel, the research server (Postgres,
-  Better Auth, roles, invites), submissions, the claim spine (propose, review, establish,
+  roles), submissions, the claim spine (propose, review, establish,
   dissent), community indications, "Where I stand apart".
 - **Plans and the cloud (Sep 2026)** — plan tiers and gated community; the corpus moved into
   Postgres and served at `/corpus` (parity proven over 77,439 requests); personal API tokens;
   the Admin tab; Docker deployment; research moved into the account under row-level security;
   roles as a data ladder and audiences on published results; `research.db` and the local server
   removed; the MCP hosted at `/mcp`.
-- **Since** — open sign-up, per-feature plan rules, the in-app Guide, spelling variants shown
+- **Since** — sign-in through the MQ SSO, per-feature plan rules, the in-app Guide, spelling variants shown
   above each word.
 - **Links (Nov 2026)** — tools for reading the Book through its own cross-references. They find
   and count; the reader decides what a link means.
@@ -273,8 +276,9 @@ Detail is in git; this is the shape of the arc.
   - **Characters**: someone the reader names, the names and titles filed under them, and
     mentions: a name, title, description or pronoun at a place, *potential* until the reader
     *establishes* it. "Who uses which name" counts from the reader's own speaker tags.
-  - **The Links panel is four tabs**: Links, Speakers, Characters, Pronouns, each with its
-    count. The Pronouns tab lists the āyah's pronouns to point at a character.
+  - **The Links panel is five tabs**: Links, Speakers, Characters, Pronouns, Readings, each with
+    its count. The Pronouns tab lists the āyah's pronouns to point at a character; the Readings tab
+    lists the āyah's variant readings by word (see Readings below).
   - **Dialogue**: a sūrah as a script of the reader's speaker tags, with every speech opener
     (قال، قالوا، قل، نادى) not yet tagged. A tag also records who else hears, and whether the text
     states the speaker or the reader inferred it.
@@ -289,6 +293,46 @@ Detail is in git; this is the shape of the arc.
     number and gender.
   - **The assistant** may suggest marks on a rule and file potential mentions; it cannot state
     a rule, name a character, establish a mention or settle a tension.
+- **Readings (Nov 2026)** — the variant readings (qirāʾāt) of the seven readers' fourteen
+  transmitters, where they differ from our Ḥafṣ text (CORPUS.md). The tools list and count; the
+  reader decides. A hamza more or less is a real difference, not pronunciation.
+  - **Study → Readings** (*In the Book*): one heading; a line that the readings are a draft under
+    review, naming the two sources and the CC BY-SA credit (the corpus's own `readings_sources`);
+    the counts as chips in one grid (kind, what the lookup found, who reads it), each counted
+    within the other filters; a root and a sūrah filter; the pronunciation-only kinds hidden until
+    *Show pronunciation*, with how many are hidden. One row per reading: the place, our word beside
+    the reading (Arabic at metadata size), the kind, who reads it (a reader with *both* when both
+    transmitters do), what the lookup found with *found at …* as a link, and *one source* where only
+    one source shows it. A place opens the reader at the āyah with its Readings tab, and *Back to
+    Readings* returns to the list as it was left.
+  - **In the reader**: the Readings tab of an āyah's Links panel, by word; a word lights in the
+    āyah only where the text and the grammar number the words alike (not in 2:181, 8:6, 13:37,
+    37:130, where the text has one word more). An āyah with none says so in one line.
+    Above the words, **Read this āyah as…**: the fourteen transmitters in one grid, a row per reader
+    with his two, Ḥafṣ marked as the text above. Choosing one shows the whole āyah beneath at
+    reading size (`.quran`), the words that differ from Ḥafṣ lit, his own āyah number where it
+    differs from ours and a small numbered ring where one of his āyāt ends inside ours. A printed
+    transmission says *King Fahd Complex text* and is set in the Complex's own font for that text
+    (`app/public/fonts/kfgqpc/`, `@font-face` with `font-display: swap`, fetched only when drawn);
+    the other six carry a dashed *Reconstructed* badge and the line saying what that is, in the
+    dataset's own terms, with how the method fares against print. The choice holds for the session
+    from āyah to āyah (`readAs` in the store); Ḥafṣ takes it back. A reconstruction's note is two
+    lines with *more* opening the dataset's full note and the figures in place (`aria-expanded`).
+    In the āyah, each unconfirmed kind has its own line style named in a legend line beneath (not
+    colour alone): dotted, Arabic converted; Latin, no Arabic (the transliteration shown); dashed,
+    not matched word for word; double, more than one reading listed (with the others).
+  - **What is not confirmed is marked**, in the server's fixed words (`READING_MARKS`;
+    `components/ReadingMarks.tsx`): small dashed chips in a slot of their own (the Readings screen's
+    *Not confirmed* column, the tab's last column), each with its full words as title and
+    aria-label; how the effect was reached (*by spelling*, *by a rule*, *reviewed: …*) beside the
+    effect; one muted line under the row where a word of Arabic is needed (*The Complex's text reads
+    otherwise:* with his printed word; *More than one reading listed for …:* with the others). A
+    reading with no reliable Arabic shows its transliteration in place of the Arabic. The Readings
+    screen has *What the marks mean (more)*, a legend opening in place with how many readings carry
+    each mark.
+  - **A root's page** says how many readings fall on a word of the root, as a link to the screen
+    filtered by it (only when there are any).
+  - No help mark: there is no clip for it yet.
   - The Study menu is two columns, *In the Book* and *Your study*. The reader keeps its place in
     the address (`#/read/19:47`), so a refresh returns to the same āyah, and jumps made from the
     lens leave a way back.

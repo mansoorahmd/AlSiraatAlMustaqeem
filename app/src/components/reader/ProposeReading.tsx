@@ -64,8 +64,8 @@ export function ProposeReading({
       setDone(true);
     } catch (e) {
       setErr(
-        e instanceof RemoteOffline ? "The research server isn't reachable — you may be offline, or not signed in."
-        : e instanceof RemoteError && e.status === 401 ? "Sign in to the research community first."
+        e instanceof RemoteOffline ? "The research server isn't reachable — you may be offline."
+        : e instanceof RemoteError && e.status === 401 ? "You've been signed out. Sign in again (the bar at the top), then propose it."
         : e instanceof RemoteError && e.status === 403 ? (e.message || "Publishing needs a higher role — ask a maintainer.")
         : (e as Error).message);
     } finally { setBusy(false); }
@@ -97,7 +97,7 @@ export function ProposeReading({
           </div>
         ) : !loading && !me ? (
           <div className="propose-body">
-            <p className="acct-error">Sign in to the research community to propose a reading.</p>
+            <p className="acct-error" role="alert">Your account couldn't be loaded, so a reading can't be proposed now. Try again in a moment.</p>
             <div className="propose-actions"><button className="ctl" onClick={onClose}>Close</button></div>
           </div>
         ) : !loading && me && !canPublish ? (

@@ -18,10 +18,11 @@ import { remoteReads } from "../../mcp/src/corpus-client.js";
 import { remoteResearch } from "../../mcp/src/research-client.js";
 import { pgRunner } from "./db.js";
 import { config } from "./config.js";
-import { userForToken, TOKEN_PREFIX } from "./api-tokens.js";
-import { loadPrincipal } from "./invites.js";
+import { userForToken, TOKEN_PREFIX, SSO_STALE_DETAIL } from "./api-tokens.js";
+import { loadPrincipal } from "./accounts.js";
 import { mayUse, featureMin } from "./resource-access.js";
 import type { Env } from "./roles.js";
+import type { SqlRunner } from "./migrate.js";
 
 /** The origin in-process calls are addressed to; they never leave this process. */
 const SELF = "http://mcp.internal";
@@ -29,20 +30,27 @@ const SELF = "http://mcp.internal";
 const rpcError = (c: Context, status: 401 | 402 | 405, message: string) =>
   c.json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }, status);
 
-export function mountMcp(app: Hono<Env>): void {
+/** `runner` holds the tokens and accounts (default: the server's pool; tests pass PGlite). */
+export function mountMcp(app: Hono<Env>, runner: SqlRunner = pgRunner): void {
   const inProcess = (url: string, init?: RequestInit) => Promise.resolve(app.fetch(new Request(url, init)));
 
   const handle = async (c: Context<Env>, token: string | undefined) => {
     if (c.req.method !== "POST") return rpcError(c, 405, "POST MCP messages to this URL (stateless server)");
-    const userId = token?.startsWith(TOKEN_PREFIX) ? await userForToken(pgRunner, token) : null;
-    if (!userId) {
+    const owner = token?.startsWith(TOKEN_PREFIX) ? await userForToken(runner, token) : { status: "unknown" as const };
+    if (owner.status === "stale") {
+      // the token is real, but its owner hasn't signed in to the app lately (api-tokens.ts)
+      c.header("WWW-Authenticate", 'Bearer realm="mcp", error="invalid_token"');
+      return rpcError(c, 401, SSO_STALE_DETAIL);
+    }
+    if (owner.status !== "ok") {
       c.header("WWW-Authenticate", 'Bearer realm="mcp"');
       return rpcError(c, 401, "a valid API token is required — create one in the app (Account → Connect an AI assistant)");
     }
+    const userId = owner.userId;
     // the AI assistant is a plan feature (plan-features.ts): a plan that lapsed stops it here
-    const p = await loadPrincipal(pgRunner, userId);
-    if (!p || !(await mayUse(pgRunner, { id: p.id, role: p.role, plan: p.plan, planExpiresAt: p.planExpiresAt }, "ai"))) {
-      return rpcError(c, 402, `the AI assistant needs an active ${await featureMin(pgRunner, "ai")} plan`);
+    const p = await loadPrincipal(runner, userId);
+    if (!p || !(await mayUse(runner, { id: p.id, role: p.role, plan: p.plan, planExpiresAt: p.planExpiresAt }, "ai"))) {
+      return rpcError(c, 402, `the AI assistant needs an active ${await featureMin(runner, "ai")} plan`);
     }
     const server = createMcpServer({
       ...remoteReads(SELF, token, inProcess),

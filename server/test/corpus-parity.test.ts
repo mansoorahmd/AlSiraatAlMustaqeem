@@ -49,6 +49,10 @@ const GET = [
   "/spellings?kind=ending", `/chapters/1/speech-openers?roots=${encodeURIComponent("حمد,رحم")}`,
   "/supplications", "/supplications?opening=rabbi", "/supplications?opening=nope",
   "/chapters/1/frame", "/chapters/1/frame?n=1", "/chapters/1/frame?n=0", "/chapters/999/frame",
+  "/readings", "/readings?pronunciation=1", "/readings?kind=imala", "/readings?transmitter=2&pronunciation=1",
+  `/readings?root=${encodeURIComponent("حمد")}`, "/readings?kind=nope", "/readings?chapter=0", "/readings/summary",
+  "/verses/1:1/readings", "/verses/1:1/readings?pos=1", "/verses/1:2/readings", "/verses/9:9/readings",
+  "/verses/1:1/readings/as/1", "/verses/1:1/readings/as/2", "/verses/1:2/readings/as/1", "/verses/1:1/readings/as/9", "/verses/1:1/readings/as/x",
 ];
 const POST: [string, unknown][] = [
   ["/search", { text: "الحمد لله" }],

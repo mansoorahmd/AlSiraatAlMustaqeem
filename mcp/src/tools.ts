@@ -72,6 +72,19 @@ const SCRIPT = z
 
 const spaced = (r: string) => r.split("").join(" ");
 
+/** What every variant-readings tool says about its method (get_readings, list_readings, readings_summary). */
+const READINGS_METHOD =
+  "These tools list and count the readings of the seven readers' fourteen transmitters (at-Taysīr, compared with the King Fahd Complex texts) wherever they differ from our Ḥafṣ text. " +
+  "They never say what a reading means: that is for the reader. " +
+  "The data is a DRAFT under review. " +
+  "A hamza more or less is a real difference (hamza-added, hamza-dropped), not pronunciation. " +
+  "`effect` is what a lookup of the reading's word in our corpus found (same-lemma, other-lemma, other-root, undecided), or a named rule (`effect_by`): a pointer to look at, not a finding. " +
+  "Each reading carries `marks`: everything about it that is NOT confirmed, in fixed words (`label`, with `detail`): Arabic converted from the transliteration and not confirmed by a printed text, " +
+  "no Arabic at all, one source only (at-Taysīr only / the Complex's text only), the Complex's text reading otherwise (with his printed word) or not compared, " +
+  "quran.com's data giving a transmitter another reading (a third witness: each transmitter's `quranCom` is agrees, as-hafs, otherwise, not-compared, or null where it does not list the reading; it adds no reading and its own explanations are not used), " +
+  "an effect matched by spelling elsewhere in the Book and not checked in context, by a rule, not found, or reviewed, and more than one reading listed for a transmitter. " +
+  "Pass these on when you cite a reading; never present a marked reading as confirmed.";
+
 /** one value, or several of which any may match (find_construction's slots) */
 const TEXT_OR_LIST = z.union([z.string(), z.array(z.string())]).optional();
 
@@ -728,6 +741,95 @@ const thin: Tool[] = [
     run: async (s, a) => {
       if (a.group) return (await s.tools.spellingGroup(a.group)) ?? { error: `no spelling group: ${a.group}` };
       return s.tools.spellingList({ kind: a.kind, q: a.q, sort: a.sort, limit: a.limit, offset: a.offset });
+    },
+  },
+  // ---- the variant readings (qirāʾāt): corpus-core/src/readings.ts — read-only, lists and counts
+  {
+    name: "get_readings", title: "The variant readings at one āyah",
+    description:
+      "The variant readings at one āyah (or one word of it), by word: our Ḥafṣ word, each reading (Arabic, " +
+      "at-Taysīr's transliteration, kind, effect with where the lookup found it, which source shows it, " +
+      "`checked`: how many of at-Taysīr, his printed text and quran.com's data give one transmitter the reading) and who reads it (reader and transmitters; `both` when both of a " +
+      "reader's transmitters do). Pronunciation-only readings (silah, imala, connected, ishmam) are included. " +
+      "An āyah with none has an empty `words`. " + READINGS_METHOD,
+    schema: {
+      verse_key: z.string(),
+      word_position: z.number().int().min(1).optional().describe("Only this word (1-based, as the corpus numbers words)."),
+    },
+    run: async (s, { verse_key, word_position }) =>
+      (await s.readings.verse(verse_key, word_position)) ?? { error: `verse not found: ${verse_key}` },
+  },
+  {
+    name: "list_readings", title: "Browse the variant readings",
+    description:
+      "Every variant reading in Book order, filtered and paged, with `total` and, per filter, how many each " +
+      "kind, effect and transmitter would show (`counts`). By default the pronunciation-only kinds are left " +
+      "out and counted in `hidden`; pronunciation=true includes them (naming one in `kind` shows it too). " +
+      "root takes the Ḥafṣ word's root in Arabic letters (spaced or not) or Buckwalter. Transmitter ids are " +
+      "1–14 as readings_summary lists them. " + READINGS_METHOD,
+    schema: {
+      kind: z.array(z.enum(["letters", "vowels", "alif", "hamza-added", "hamza-dropped", "silah", "imala", "connected", "ishmam"])).optional(),
+      effect: z.array(z.enum(["same-lemma", "other-lemma", "other-root", "undecided"])).optional(),
+      transmitter: z.array(z.number().int().min(1).max(14)).optional().describe("Transmitter ids; a reading read by any of them."),
+      root: z.string().optional().describe("The Ḥafṣ word's root, e.g. م ل ك or mlk."),
+      chapter: z.number().int().min(1).max(114).optional(),
+      verse_key: z.string().optional().describe("One āyah, e.g. 2:255."),
+      pronunciation: z.boolean().default(false),
+      limit: z.number().int().min(1).max(200).default(50),
+      offset: z.number().int().min(0).default(0),
+    },
+    run: async (s, a) => {
+      try {
+        return await s.readings.list({
+          kinds: a.kind, effects: a.effect, transmitters: a.transmitter, root: a.root, chapter: a.chapter,
+          q: a.verse_key, pronunciation: a.pronunciation, limit: a.limit, offset: a.offset,
+        });
+      } catch (e) {
+        // a bad filter: the same words locally and over HTTP (the route answers 422 with them)
+        if (e instanceof Error && /^(unknown |chapter must|q must)/.test(e.message)) return { error: e.message };
+        throw e;
+      }
+    },
+  },
+  {
+    name: "readings_summary", title: "The variant readings, counted",
+    description:
+      "How many variant readings there are, by kind, by effect (and what decided it), by transmitter (the 14, " +
+      "with their ids and whether a King Fahd Complex text of the transmission exists) and by sūrah (all 114): " +
+      "`count` without the pronunciation-only kinds, `all` with them. Also the draft status, the build date " +
+      "and the sources with the at-Taysīr data's licence (CC BY-SA 4.0), and `quranComCheck`: what the check against quran.com's data found. " + READINGS_METHOD,
+    schema: {},
+    run: (s) => s.readings.summary(),
+  },
+  {
+    name: "read_ayah_as", title: "An āyah as one transmitter reads it",
+    description:
+      "One whole āyah as one of the fourteen transmitters reads it, with `basis`: 'printed' is the King Fahd " +
+      "Complex's own text of that transmission (Warš, Qālūn, al-Bazzī, Qunbul, ad-Dūrī and as-Sūsī of Abū ʿAmr, " +
+      "Šuʿba), exactly as printed, with his own āyah number(s) (`theirVerses`, and `theirBreaks` where one of his " +
+      "āyāt ends inside ours); 'reconstructed' (the six with no printed text) is rebuilt word by word from the " +
+      "at-Taysīr dataset, its transliteration turned into Arabic: NOT a printed text, and by the dataset's own note " +
+      "it lacks madd, hamza tashīl and other phonetic variations (`reconstruction`: `note` says so in two lines, `more` is the " +
+      "dataset's full note, `check` how far the same method falls from the printed texts); 'hafs' is our own text. `differs` numbers the words (from 1, as " +
+      "`words` splits) that differ from Ḥafṣ; `converted` the words whose Arabic is converted and not confirmed by a printed text; `unconverted` " +
+      "the words left in transliteration (no reliable Arabic); `unpaired` printed words not matched word for word with ours; `alternatives` the words " +
+      "with more than one reading listed, with all of them; `marks` says each of these in one line. Transmitter ids 1–14 as readings_summary lists them, or a name. " +
+      READINGS_METHOD,
+    schema: {
+      verse_key: z.string(),
+      transmitter: z.union([z.number().int().min(1).max(14), z.string().min(1)]).describe("An id 1–14, or the transmitter's name as readings_summary gives it (e.g. Warš)."),
+    },
+    run: async (s, { verse_key, transmitter }) => {
+      let id = typeof transmitter === "number" ? transmitter : Number.NaN;
+      if (typeof transmitter === "string") {
+        const want = foldArabic(transmitter.normalize("NFC")).toLowerCase();
+        const ts = (await s.readings.summary()).transmitters;
+        const hit = ts.find((t) => t.transmitter.normalize("NFC").toLowerCase() === transmitter.normalize("NFC").toLowerCase())
+          ?? ts.find((t) => foldArabic(t.transmitter.normalize("NFC")).toLowerCase() === want);
+        if (!hit) return { error: `no transmitter named "${transmitter}" (transmitters: ${ts.map((t) => `${t.id} ${t.transmitter}`).join(", ")})` };
+        id = hit.id;
+      }
+      return (await s.readings.verseAs(verse_key, id)) ?? { error: `verse or transmitter not found: ${verse_key}, ${transmitter}` };
     },
   },
   {

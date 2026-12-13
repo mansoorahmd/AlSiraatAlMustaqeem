@@ -76,14 +76,12 @@ export async function removeRoleLevel(r: SqlRunner, name: string): Promise<void>
   if (!current) throw new TierError(`no such role: ${name}`, 404);
   if (current.fixed) throw new TierError(`${name} is a fixed role`, 422);
   const [held] = await r.query("SELECT COUNT(*)::int AS n FROM users WHERE role = $1", [name]);
-  const [invited] = await r.query("SELECT COUNT(*)::int AS n FROM invites WHERE role = $1 AND redeemed_by IS NULL", [name]);
   const [needed] = await r.query(
     `SELECT (SELECT COUNT(*) FROM feature_access WHERE min_role = $1)
           + (SELECT COUNT(*) FROM claim_versions WHERE audience_role = $1)
           + (SELECT COUNT(*) FROM submissions WHERE audience_role = $1) AS n`, [name]);
   const why = [
     Number(held?.n) ? `held by ${held!.n} account(s)` : "",
-    Number(invited?.n) ? `on ${invited!.n} open invite(s)` : "",
     Number(needed?.n) ? `required by ${needed!.n} feature/result(s)` : "",
   ].filter(Boolean);
   if (why.length) throw new TierError(`can't remove ${name}: ${why.join(", ")}`, 409);

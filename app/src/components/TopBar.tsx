@@ -23,7 +23,7 @@ const PRIMARY: { id: Tab; label: string }[] = [
 /** the plan feature behind each Study screen (lib/features.ts) — the Vault is only a view */
 const STUDY_FEATURE: Partial<Record<Tab, PlanFeature>> = {
   roots: "roots", motifs: "motifs", compare: "compare", diverge: "divergences", links: "lens", mylinks: "links",
-  spellings: "spelling", rules: "rules", characters: "characters", dialogue: "speakers",
+  spellings: "spelling", readings: "readings", rules: "rules", characters: "characters", dialogue: "speakers",
   supplications: "search", frame: "compare",
 };
 
@@ -34,6 +34,7 @@ const STUDY_GROUPS: { title: string; items: StudyItem[] }[] = [
     { id: "roots", label: "Roots", desc: "Every root, its words, and the dictionaries" },
     { id: "links", label: "Rare links", desc: "What only a few āyāt share" },
     { id: "spellings", label: "Spellings", desc: "Words written more than one way" },
+    { id: "readings", label: "Readings", desc: "Where the seven readers read a word otherwise" },
     { id: "supplications", label: "Supplications", desc: "Where the Lord is addressed, and in which words" },
     { id: "frame", label: "Opening and close", desc: "What a sūrah's first āyāt share with its last" },
   ] },
@@ -179,7 +180,7 @@ export function TopBar() {
       {/* one place for everything awaiting the reader */}
       <ActivityBell />
 
-      {/* the walkthrough (screens/Guide.tsx) — open to everyone, signed in or not */}
+      {/* the walkthrough (screens/Guide.tsx) */}
       <button
         className={`icon-btn topbar-icon${tab === "guide" ? " active" : ""}`}
         title="Guide — how to use the app"

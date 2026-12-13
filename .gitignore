@@ -1,5 +1,7 @@
 # --- secrets ---
 .env
+# the app's configuration holds nothing secret (a public SSO client and addresses)
+!app/.env
 
 # --- node ---
 node_modules/

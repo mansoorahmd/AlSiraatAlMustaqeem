@@ -178,6 +178,24 @@ try {
   for (const n of [1, 5, 10, 11]) await same(`/chapters/2/frame?n=${n}`);
   step("spread, supplications, opening and close");
 
+  // the variant readings: an āyah's readings, the list under every filter, the counts
+  await same("/readings/summary");
+  for (const p of ["", "?pronunciation=1"]) for (let off = 0; off < 23000; off += quick ? 5000 : 500) await same(`/readings${p}${p ? "&" : "?"}limit=500&offset=${off}`);
+  for (const k of ["letters", "vowels", "alif", "hamza-added", "hamza-dropped", "silah", "imala", "connected", "ishmam", "silah,imala"]) await same(`/readings?kind=${k}&limit=500`);
+  for (const e of ["same-lemma", "other-lemma", "other-root", "undecided"]) await same(`/readings?effect=${e}&limit=500`);
+  for (let t = 1; t <= 14; t++) await same(`/readings?transmitter=${t}&limit=200`);
+  for (let ch = 1; ch <= 114; ch++) if (!quick || ch % 5 === 0 || ch > 100) await same(`/readings?chapter=${ch}&pronunciation=1&limit=500`);
+  for (const root of ["ملك", "م ل ك", "mlk", "نبأ", "zzz"]) await same(`/readings?root=${enc(root)}`);
+  for (const p of ["?q=1:4", "?q=x", "?kind=nope", "?transmitter=99", "?chapter=0"]) await same(`/readings${p}`);
+  for (const k of verseKeys.filter(every(25))) await same(`/verses/${k}/readings`);
+  for (const k of ["1:4", "12:110", "2:181", "73:20", "999:1"]) await same(`/verses/${k}/readings`);
+  await same("/verses/12:110/readings?pos=11");
+  // the āyah as each transmitter reads it
+  for (const k of verseKeys.filter(every(97))) for (let t = 1; t <= 14; t++) await same(`/verses/${k}/readings/as/${t}`);
+  for (const k of ["1:1", "1:7", "2:10", "12:110", "37:130", "73:20"]) for (let t = 1; t <= 14; t++) await same(`/verses/${k}/readings/as/${t}`);
+  for (const p of ["1:4/readings/as/0", "1:4/readings/as/x", "999:1/readings/as/2"]) await same(`/verses/${p}`);
+  step("variant readings (an āyah's, the list, the counts)");
+
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   if (diffs.length === 0) {
     console.log(`\n  ✔ ${checked.toLocaleString()} requests compared in ${secs}s — the cloud corpus answers exactly like the local one.`);

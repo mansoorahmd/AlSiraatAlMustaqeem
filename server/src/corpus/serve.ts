@@ -21,6 +21,7 @@ import { linkRoutes } from "../../../corpus-core/src/routes/links.js";
 import { constructionRoutes } from "../../../corpus-core/src/routes/constructions.js";
 import { toolRoutes } from "../../../corpus-core/src/routes/tools.js";
 import { corpusRoutes as versionRoutes } from "../../../corpus-core/src/routes/corpus.js";
+import { readingRoutes } from "../../../corpus-core/src/routes/readings.js";
 
 /**
  * `access` is the runner holding the resource rules and plan tiers (the public schema). Omit it
@@ -54,5 +55,6 @@ export function corpusApp(svc: CorpusServices, access?: SqlRunner): Hono<Env> {
   app.route("/", constructionRoutes(svc));
   app.route("/", toolRoutes(svc));
   app.route("/", versionRoutes(svc));
+  app.route("/", readingRoutes(svc));
   return app;
 }

@@ -63,6 +63,9 @@ export function remoteResearch(base: string, token?: string, fetchImpl: Fetch = 
       throw new ResearchAccessError(`Can't reach the research server at ${base} — is it running? (Set REMOTE_URL.)`);
     }
     if (res.status === 401) {
+      // a real token, paused because its owner hasn't signed in to the app lately: say so
+      const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
+      if (body.code === "sso_stale" && body.detail) throw new ResearchAccessError(body.detail);
       throw new ResearchAccessError(token
         ? "The research server didn't accept this MCP's token — it may be revoked. Create a new one in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN."
         : "The reader's research is in their account: create a token in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN in this MCP's config.");

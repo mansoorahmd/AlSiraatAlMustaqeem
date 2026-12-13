@@ -12,9 +12,21 @@ COPY mcp/package.json mcp/
 COPY server/package.json server/
 RUN npm ci --workspace app --include-workspace-root=false && npm cache clean --force
 COPY app ./app
-# the app calls the research server at its public address (app/src/api/remote.ts)
+# The app is served from / and calls the research server at its own public address. It signs in
+# with the MQ SSO, which returns to https://$DOMAIN/callback (Caddy serves the app there) and, on
+# sign-out, to https://$DOMAIN/: both must be the redirect URIs registered for the client.
 ARG DOMAIN
-RUN test -n "$DOMAIN" && VITE_REMOTE_URL="https://$DOMAIN" npm run build -w app
+ARG OIDC_ISSUER=https://auth.mqadmin.site/realms/mq
+ARG OIDC_CLIENT_ID=mq-research-gate
+RUN test -n "$DOMAIN" \
+ && VITE_BASE=/ \
+    VITE_REMOTE_URL="https://$DOMAIN" \
+    VITE_OIDC_ISSUER="$OIDC_ISSUER" \
+    VITE_OIDC_CLIENT_ID="$OIDC_CLIENT_ID" \
+    VITE_OIDC_REDIRECT_URI="https://$DOMAIN/callback" \
+    VITE_OIDC_POST_LOGOUT_REDIRECT_URI="https://$DOMAIN/" \
+    VITE_OIDC_SCOPES="openid profile email" \
+    npm run build -w app
 
 FROM caddy:2
 COPY --from=build /repo/app/dist /srv/app

@@ -9,11 +9,12 @@
 
 import { useEffect, useState } from "react";
 import { REMOTE_URL } from "../api/remote";
+import { authFetch } from "../auth";
 import { useMe } from "../hooks/useMe";
 
 export type PlanFeature =
   | "text" | "translations" | "search" | "roots" | "meanings" | "follow-root" | "follow-word"
-  | "echoes" | "similar" | "spelling" | "wazn" | "linkages" | "lens" | "compare"
+  | "echoes" | "similar" | "spelling" | "wazn" | "linkages" | "lens" | "compare" | "readings"
   | "notes" | "indications" | "my-meanings" | "motifs" | "links" | "speakers" | "rules" | "characters"
   | "cases" | "publish" | "community" | "divergences" | "ai";
 
@@ -28,7 +29,7 @@ let inflight: Promise<FeatureCatalog | null> | null = null;
 const listeners = new Set<(c: FeatureCatalog | null) => void>();
 
 function loadCatalog(): Promise<FeatureCatalog | null> {
-  inflight ??= fetch(`${REMOTE_URL}/plan-features`, { credentials: "include" })
+  inflight ??= authFetch(`${REMOTE_URL}/plan-features`)
     .then((r) => (r.ok ? (r.json() as Promise<FeatureCatalog>) : null))
     .catch(() => null)
     .then((c) => { catalog = c; for (const fn of listeners) fn(c); return c; });
@@ -66,7 +67,6 @@ export function lockReason(key: PlanFeature, c: FeatureCatalog | null): string {
   const f = c?.features.find((x) => x.key === key);
   const plan = f?.minPlan;
   const what = f?.label ?? "This feature";
-  if (plan === "free") return `${what} needs you to sign in`;
   const label = plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : "a higher";
   return `${what} needs the ${label} plan — a maintainer can upgrade your account`;
 }

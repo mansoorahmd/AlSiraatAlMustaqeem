@@ -19,6 +19,7 @@ import { echoRoutes } from "../src/routes/echoes.js";
 import { linkRoutes } from "../src/routes/links.js";
 import { constructionRoutes } from "../src/routes/constructions.js";
 import { toolRoutes } from "../src/routes/tools.js";
+import { readingRoutes } from "../src/routes/readings.js";
 import { mcpTestState } from "./mcp-state.js";
 import { localReads, remoteReads, CorpusAccessError } from "../../mcp/src/corpus-client.js";
 import { TOOLS } from "../../mcp/src/tools.js";
@@ -31,7 +32,7 @@ beforeAll(async () => {
   const corpus = new Hono();
   corpus.onError((err, c) => err instanceof HttpError
     ? c.json({ detail: err.message }, err.status as 400) : c.json({ detail: String(err) }, 500));
-  for (const r of [contentRoutes(svc), rootRoutes(svc), similarityRoutes(svc), echoRoutes(svc), linkRoutes(svc), constructionRoutes(svc), toolRoutes(svc)]) corpus.route("/", r);
+  for (const r of [contentRoutes(svc), rootRoutes(svc), similarityRoutes(svc), echoRoutes(svc), linkRoutes(svc), constructionRoutes(svc), toolRoutes(svc), readingRoutes(svc)]) corpus.route("/", r);
   const app = new Hono().route("/corpus", corpus);
 
   // an empty account's research, the same for both (study_root and read_ayah show the reader's own)
@@ -108,6 +109,21 @@ const CASES: [string, Record<string, unknown>][] = [
   ["surah_frame", { chapter: 2 }],
   ["surah_frame", { chapter: 103, n: 10 }],
   ["surah_frame", { chapter: 115 }],
+  ["get_readings", { verse_key: "1:4" }],
+  ["get_readings", { verse_key: "12:110", word_position: 11 }],
+  ["get_readings", { verse_key: "999:1" }],
+  ["list_readings", { pronunciation: false, limit: 5, offset: 0 }],
+  ["list_readings", { kind: ["hamza-added", "alif"], transmitter: [2], pronunciation: false, limit: 5, offset: 3 }],
+  ["list_readings", { root: "م ل ك", pronunciation: true, limit: 10, offset: 0 }],
+  ["list_readings", { effect: ["other-root"], chapter: 2, pronunciation: false, limit: 5, offset: 0 }],
+  ["list_readings", { verse_key: "nope", pronunciation: false, limit: 5, offset: 0 }],
+  ["readings_summary", {}],
+  ["read_ayah_as", { verse_key: "1:7", transmitter: 2 }],
+  ["read_ayah_as", { verse_key: "12:110", transmitter: 13 }],
+  ["read_ayah_as", { verse_key: "1:4", transmitter: 10 }],
+  ["read_ayah_as", { verse_key: "999:1", transmitter: 2 }],
+  ["read_ayah_as", { verse_key: "37:130", transmitter: 7 }],
+  ["read_ayah_as", { verse_key: "6:32", transmitter: "Hišām" }],
 ];
 
 describe("the MCP's corpus tools answer the same over HTTP as locally", () => {

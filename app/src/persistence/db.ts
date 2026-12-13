@@ -1,6 +1,6 @@
 // Persistence layer. All research (cases, trails, notes, indications, comparisons, motifs) and
 // device-independent UI prefs live on the research server, in the signed-in account (private
-// by row-level security), reached through /research/* with the session cookie. Nothing of it
+// by row-level security), reached through /research/* with the SSO token (authFetch). Nothing of it
 // is shared unless the reader publishes it. There is no browser-side storage.
 
 import type { CaseRecord, TrailRecord, NoteRecord, UserRootMeaning, Motif, SavedLink, SpeakerTag, LinkCoverage } from "./types";
@@ -9,6 +9,7 @@ import type { Revision, RevisionKind } from "./types";
 import type { CompareSet, CompareItemRow, WordIndication, IndicationsForWord, IndicationGloss, Proposed } from "../api/types";
 import { remote, REMOTE_URL } from "../api/remote";
 import { announceAccess, announcePlanLock } from "../api/client";
+import { authFetch } from "../auth";
 import { cachedMe } from "../hooks/useMe";
 
 const API = `${REMOTE_URL}/research`;
@@ -19,17 +20,14 @@ export function newId(prefix: string): string {
 
 // ---- server helpers ----------------------------------------------------------
 
-/** Every research call: the session cookie says whose research; failures explain themselves. */
+/** Every research call: the token says whose research; failures explain themselves. */
 async function research(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { ...init, credentials: "include" });
+    res = await authFetch(`${API}${path}`, init);
   } catch {
     announceAccess({ kind: "offline", message: "Your research is kept on the research server, which can't be reached — you may be offline." });
     throw new Error(`cannot reach the research server at ${REMOTE_URL}`);
-  }
-  if (res.status === 401) {
-    announceAccess({ kind: "signin", plan: null, message: "Sign in to see and save your research." });
   }
   // a write to a feature this plan has read-only (plan-features.ts) — say why it didn't save
   if (res.status === 402) {

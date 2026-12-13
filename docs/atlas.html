@@ -246,11 +246,11 @@
       <h2><span class="num">01</span>System map</h2>
       <p>Everything lives on the <strong>research server</strong>: the Qur'an corpus, <strong>your research</strong>
         (private to you — row-level security) and the community. The app — in your browser at the server's own address, or
-        the desktop window — and the AI (through the MCP) read and write it as you: the app with your sign-in, the AI with
+        the desktop window, which cannot sign in yet — and the AI (through the MCP) read and write it as you: the app with your SSO sign-in, the AI with
         a token that reads as you and may only propose. Every request passes the same gates.</p>
       <figure>
         <div class="figbody">
-          <svg viewBox="0 0 940 480" role="img" aria-label="On your machine: the app, in a browser or the desktop window, and an AI client using the MCP; neither stores anything of yours. On the cloud: the research server with sign-in, the gates, admin, the corpus, each account's private research, the community, and the hosted MCP. The app and the AI reach it over the network with a session or a token.">
+          <svg viewBox="0 0 940 480" role="img" aria-label="On your machine: the app, in a browser or the desktop window, and an AI client using the MCP; neither stores anything of yours. On the cloud: the research server with sign-in, the gates, admin, the corpus, each account's private research, the community, and the hosted MCP. The app and the AI reach it over the network with the SSO's access token or an API token.">
             <defs>
               <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 0L10 5L0 10z" fill="currentColor"/>
@@ -284,10 +284,10 @@
             <g font-family="var(--sans)">
               <rect x="490" y="70" width="414" height="370" rx="10" fill="var(--surface)" stroke="var(--lapis)"/>
               <text x="697" y="94" text-anchor="middle" font-weight="600" font-size="15">Research server</text>
-              <text x="697" y="111" text-anchor="middle" font-size="11" fill="var(--ink-soft)">Hono · Postgres · Better Auth</text>
+              <text x="697" y="111" text-anchor="middle" font-size="11" fill="var(--ink-soft)">Hono · Postgres · MQ SSO tokens</text>
               <rect x="506" y="124" width="382" height="46" rx="8" fill="var(--surface-2)" stroke="currentColor"/>
               <text x="518" y="143" font-size="12.5" font-weight="600">Sign-in</text>
-              <text x="518" y="160" font-size="11" fill="var(--ink-soft)">session cookie (app) · API token mqrg_… (MCP, /mcp)</text>
+              <text x="518" y="160" font-size="11" fill="var(--ink-soft)">SSO bearer token (app) · API token mqrg_… (MCP, /mcp)</text>
               <rect x="506" y="178" width="382" height="52" rx="8" fill="var(--surface-2)" stroke="var(--paid)"/>
               <text x="518" y="198" font-size="12.5" font-weight="600" fill="var(--paid)">The gates</text>
               <text x="518" y="216" font-size="11" fill="var(--ink-soft)">do → role (ladder) · use → plan feature · results → audience</text>
@@ -373,16 +373,16 @@
           <ul class="checks">
             <li>Publish — submit notes, propose readings · <em>the role you choose</em> (researcher by default)</li>
             <li>Review — approve / object · <code>moderator</code> (fixed)</li>
-            <li>Establish, invite, the Admin tab · <code>maintainer</code> (fixed)</li>
-            <li>Anyone can sign up as a <code>reader</code>; an invite brings someone in higher</li>
+            <li>Establish, the Admin tab · <code>maintainer</code> (fixed)</li>
+            <li>People sign in through the MQ SSO; a new account is a <code>student</code> on the free plan, and a maintainer changes roles</li>
           </ul>
         </div>
         <div class="card paid">
           <h4>Plans <span class="tag paid">what you may use</span></h4>
           <p style="margin:.2em 0;font-size:13.5px;color:var(--ink-soft)">What's paid for,
-            e.g. <code>free (0) ‹ pro (100) ‹ …</code> A plan unlocks <strong>27 features</strong>, one rule each, in three groups:</p>
+            e.g. <code>free (0) ‹ pro (100) ‹ …</code> A plan unlocks <strong>28 features</strong>, one rule each, in three groups:</p>
           <ul class="checks">
-            <li><strong>Read-assist tools</strong> — the text, translations, search, roots, dictionary meanings, follow root / word, echoes, similar āyāt, spelling, word pattern, where roots meet, the āyah lens with an āyah's links and rare links, compare · <em>free by default</em></li>
+            <li><strong>Read-assist tools</strong> — the text, translations, search, roots, dictionary meanings, follow root / word, echoes, similar āyāt, spelling, word pattern, where roots meet, the āyah lens with an āyah's links and rare links, compare, the variant readings · <em>free by default</em></li>
             <li><strong>Interaction</strong> — notes &amp; questions, indications, my meanings, motifs, saved links, speakers, rule checks, characters · <em>pro by default</em></li>
             <li><strong>Research &amp; publication</strong> — cases, publish, community readings, where I stand apart, the AI assistant · <em>pro by default</em></li>
             <li>Each translation and each dictionary can carry an extra rule of its own</li>
@@ -402,7 +402,7 @@
           <tr><td>Publish (submit / propose)</td><td>role <em>and</em> plan feature <code>publish</code></td><td>the publish role (researcher by default), signed in — never a token</td></tr>
           <tr><td>The AI assistant (tokens, the MCP)</td><td>plan feature <code>ai</code></td><td><span class="pill y">its rule</span> default pro</td></tr>
           <tr><td>Review</td><td>role</td><td><code>moderator</code> · no plan needed for anything</td></tr>
-          <tr><td>Establish, invite, administer</td><td>role</td><td><code>maintainer</code> · no plan needed for anything</td></tr>
+          <tr><td>Establish, administer</td><td>role</td><td><code>maintainer</code> · no plan needed for anything</td></tr>
         </tbody>
       </table>
       </div>
@@ -614,7 +614,7 @@
         <div class="card">
           <h4>Plan tiers · What each plan may use</h4>
           <ul class="checks">
-            <li>The plan ladder; each of the 27 features: anyone / signed in / a tier</li>
+            <li>The plan ladder; each of the 28 features: anyone / signed in / a tier</li>
             <li>Translations and Dictionaries: each its own tier, or its feature's</li>
           </ul>
         </div>
@@ -646,13 +646,13 @@
       <div class="road">
         <div class="step"><span class="st done">corpus · done</span><div><h4>The corpus on the research server</h4><p>Loaded and proven identical; the app and MCP read it from <code>/corpus</code>.</p></div></div>
         <div class="step"><span class="st done">access · done</span><div><h4>Roles for doing, plans for reading</h4><p>The role ladder and plan tiers as data; rules for each translation and dictionary; the Admin tab.</p></div></div>
-        <div class="step"><span class="st done">deploy · done</span><div><h4>Runs on a VPS</h4><p>Docker + Caddy HTTPS + SMTP password reset + backups (<code>DEPLOY.md</code>); <code>deploy/update.sh</code> pulls, backs up, rebuilds and waits for health.</p></div></div>
+        <div class="step"><span class="st done">deploy · done</span><div><h4>Runs on a VPS</h4><p>Docker + Caddy HTTPS + SSO sign-in + backups (<code>DEPLOY.md</code>); <code>deploy/update.sh</code> pulls, backs up, rebuilds and waits for health.</p></div></div>
         <div class="step"><span class="st done">research · done</span><div><h4>Your research in your account</h4><p>In Postgres only, private to each account by row-level security; the app and the MCP read and write it as you. No <code>research.db</code> any more — no local file, no import or export.</p></div></div>
-        <div class="step"><span class="st done">tidy · done</span><div><h4>One server</h4><p>No <code>research.db</code> and no local server: the research server is the only back end. The desktop app just serves the built web app to its own window.</p></div></div>
+        <div class="step"><span class="st done">tidy · done</span><div><h4>One server</h4><p>No <code>research.db</code> and no local server: the research server is the only back end. The desktop window just serves the built web app to itself and cannot sign in until the MQ SSO supports desktop clients.</p></div></div>
         <div class="step"><span class="st done">roles · done</span><div><h4>Roles as data; audiences on results</h4><p>reader ‹ student ‹ researcher ‹ scholar ‹ moderator ‹ maintainer; publishing's role is yours to set; each published result is seen only by its audience — proposed by its author, confirmed by the reviewer.</p></div></div>
         <div class="step"><span class="st done">hosted · done</span><div><h4>The web app and the MCP on the server's address</h4><p>Opening <code>https://&lt;domain&gt;/</code> is the whole app; an AI client connects to <code>/mcp</code> with a URL and a token. Nothing to install.</p></div></div>
-        <div class="step"><span class="st done">sign-up · done</span><div><h4>Open sign-up</h4><p>Anyone can create a free reader account (date of birth, region, optional gender); invites still bring people in at a higher role.</p></div></div>
-        <div class="step"><span class="st done">plans · done</span><div><h4>Plan features</h4><p>The single corpus switch became per-feature rules in three groups (27 features today), each with its own rule; a locked feature over your own records is read-only, and the app shows locks instead of failing.</p></div></div>
+        <div class="step"><span class="st done">sso · done</span><div><h4>Sign-in through the MQ SSO</h4><p>Keycloak (Authorization Code + PKCE); the app sends the access token as a bearer and the server verifies it on every request. No passwords, sign-up, invites or cookie of our own. A new account is a student on the free plan.</p></div></div>
+        <div class="step"><span class="st done">plans · done</span><div><h4>Plan features</h4><p>The single corpus switch became per-feature rules in three groups (28 features today), each with its own rule; a locked feature over your own records is read-only, and the app shows locks instead of failing.</p></div></div>
         <div class="step"><span class="st done">tokens · done</span><div><h4>An AI only suggests</h4><p>A token can no longer publish or review — those need a signed-in person.</p></div></div>
         <div class="step"><span class="st done">guide · done</span><div><h4>In-app Guide</h4><p>A walkthrough that reads the live account and plan, so its locks match the Admin settings. Also: spelling variants shown above each word, steadier jumps in the reader.</p></div></div>
         <div class="step"><span class="st done">docs · done</span><div><h4>Docs consolidated</h4><p><code>CLAUDE.md</code> is the entry point; <code>DESIGN.md</code>, <code>SERVER.md</code>, <code>CORPUS.md</code>, <code>MCP.md</code>, <code>DEPLOY.md</code> and <code>DESKTOP.md</code> are the references. The old instructions, shared-research and migration docs were merged in or removed.</p></div></div>
@@ -661,7 +661,8 @@
         <div class="step"><span class="st done">checking · done</span><div><h4>Checking a reading against the whole Book</h4><p>Tools that list every place and record what the reader decides. <strong>Rule checks</strong>: a rule, what would prove it wrong, and every place it covers marked fits, exception or not sure. <strong>Characters</strong>: names, titles and pronouns filed at places, potential until established. The Links panel is four tabs (Links, Speakers, Characters, Pronouns). <strong>Dialogue</strong> shows a sūrah as a script and the speech not yet tagged. A link can be a <strong>tension</strong>, open until settled; a case card counts for or against. From the corpus: every occurrence of a marker, shape or pattern, <strong>Spellings</strong>, two āyāt word against word, a wording check, and grammar search by participle, verb form and more. Migration 0017. The assistant may only suggest marks and file potential mentions.</p></div></div>
         <div class="step"><span class="st done">rests on · done</span><div><h4>What a reading rests on</h4><p>A reference slip says what kind of work it cites, and a case counts its āyāt, the reader's observations and each kind of cited work. The <strong>root page</strong> shows the Book's use first, the dictionaries last with author and date. <strong>Earlier versions</strong> keep a replaced verdict, meaning or indication with its date and the reader's reason (migration 0018). <strong>Motif spread</strong>, <strong>Supplications</strong> and <strong>Opening and close</strong> count from the corpus. Fixed: rare-link phrases and rules list the same places; every verb of ن د و is a speech opener; the two pronouns of one word are two places; ة turned ت by a pronoun is not a spelling. Dialogue tags in place, and any jump into the reader leaves <strong>Back to …</strong>.</p></div></div>
         <div class="step"><span class="st done">clips · done</span><div><h4>A clip for every feature</h4><p>Thirty short silent clips of the real screens in use, one per feature and a one-minute tour. They play in a dialog over the screen you are on: from a Guide chapter's <strong>Watch</strong> row, from the <strong>?</strong> beside a screen's title and beside each entry of the Study menu, and from Home's "New here?" line. The app draws them from the films' own code in a sandboxed frame (about 1.2 MB of text in all); they are not video files and have no sound. Found while making them and fixed: a <strong>per-form meaning</strong> never showed for a word with a prefix or suffix, more than half the words of the Book, because the reader looked it up by the whole word while the editor saves it by the stem; a word now carries its stem as <code>form</code>. The indication editor marks the one form tapped. The Propose dialog and the Guide now say what happens: a proposed reading shows to its audience at once, marked proposed.</p></div></div>
-        <div class="step"><span class="st defer">next</span><div><h4>Billing provider</h4><p>Slots into the plan grant with no rework of the gates. Also open: deleting an account (and its research), a review screen for submissions, redaction, corpus patches that reach Postgres.</p></div></div>
+        <div class="step"><span class="st done">readings · draft</span><div><h4>The variant readings</h4><p>Where the seven readers' fourteen transmitters read a word otherwise than Ḥafṣ, from at-Taysīr compared with the King Fahd Complex texts: three corpus tables, served at <code>/corpus/readings</code> behind the <code>readings</code> feature (migration 0019). <strong>Study → Readings</strong> lists and counts them by kind, what a lookup found, transmitter, root and sūrah; an āyah's Links panel has a <strong>Readings</strong> tab; a root's page says how many touch it. The MCP gained <code>get_readings</code>, <code>list_readings</code>, <code>readings_summary</code>. A draft until reviewed. Then a whole āyah in another reading: <code>reading_verses</code> holds every āyah as each of the thirteen other transmitters reads it, the King Fahd Complex text as printed for seven and, for the six without one, a reconstruction from their complete at-Taysīr reading, marked <strong>Reconstructed</strong> with the dataset's own disclaimer (rebuilt the same way, the printed seven match print in 88.8–99.9% of words, against 87.4–99.2% for our Ḥafṣ text unchanged). The Readings tab has <strong>Read this āyah as…</strong>, the printed texts set in the Complex's own fonts; the MCP gained <code>read_ayah_as</code>. Then everything not confirmed is marked, in one vocabulary the routes return and <code>/readings/summary</code> counts: converted Arabic, no Arabic, one source only, the Complex's text reading otherwise (with his word) or not compared, an effect matched by spelling and not checked in context, by a rule, not found or reviewed, more than one reading listed. The conversion to Arabic is checked for plausibility (206 of 3,411 now show as transliteration only; the class behind 37:130's misspelt hamza is fixed). The seven fonts' terms of use are not confirmed. Then quran.com's qirāʾāt data (Quran Foundation API) became a third witness for the seven: on the words it lists, each transmitter of a reading carries whether it gives him the same reading (7,408 times it does, 100 times it gives him another), and a reading is <code>three-sources</code> where at-Taysīr, his printed text and quran.com agree (1,125). It adds no reading and its explanations are not used; what it gives a transmitter and we do not list is a review list, not shown.</p></div></div>
+        <div class="step"><span class="st defer">next</span><div><h4>Billing provider</h4><p>Slots into the plan grant with no rework of the gates. Also open: deleting an account (and its research), a review screen for submissions, redaction, corpus patches that reach Postgres. Only the SSO's owner can settle: whether refresh tokens are issued and the session lifetimes, a way to ask the SSO whether a user still exists (for API tokens, instead of the 7-day rule), and desktop (Electron) support.</p></div></div>
       </div>
       <div class="thread" data-section="roadmap"></div>
     </section>

@@ -13,7 +13,7 @@ import { Preferences } from "./Preferences";
 function YourResearch() {
   const { me } = useMe();
   if (!me) {
-    return <p className="acct-hint">Sign in (Account, top right) to see your research — it’s kept in your account.</p>;
+    return <p className="acct-hint">Your account hasn’t loaded yet — your research is kept in it.</p>;
   }
   return (
     <p className="acct-hint">
