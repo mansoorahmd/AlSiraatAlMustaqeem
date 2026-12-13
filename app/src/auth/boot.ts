@@ -10,7 +10,7 @@
 // The same URI also answers the popup (re-authentication while the app is open) and the silent
 // renew iframe. Those windows only hand the response to the window that asked, and show nothing.
 
-import { userManager, oidc, BASE_PATH } from "./manager";
+import { userManager, oidc, BASE_PATH, signInErrorText } from "./manager";
 import { canonicalAddress, hasAuthResponse, isCallbackPath, safeReturnTo } from "./urls";
 
 export type Boot =
@@ -82,7 +82,7 @@ async function finishSignin(here: URL): Promise<Boot> {
     return { kind: "ready" };
   } catch (e) {
     window.history.replaceState(null, "", BASE_PATH);
-    return { kind: "ready", error: (e as Error)?.message || "Sign-in did not complete." };
+    return { kind: "ready", error: signInErrorText(e) };
   }
 }
 

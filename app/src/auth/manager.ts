@@ -10,7 +10,7 @@
 // one: that one would race it with the same refresh token, and treats a network blip as the end
 // of the session.
 
-import { UserManager, WebStorageStateStore } from "oidc-client-ts";
+import { ErrorTimeout, UserManager, WebStorageStateStore } from "oidc-client-ts";
 
 /** Renew the access token this many seconds before it ends (it is issued for 15 minutes). */
 export const RENEW_AHEAD_S = 120;
@@ -24,6 +24,21 @@ export const oidc = {
   postLogoutRedirectUri: env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI,
   scopes: env.VITE_OIDC_SCOPES || "openid profile email",
 };
+
+/**
+ * What to tell the reader when a sign-in step failed. A request to the SSO that got no answer at
+ * all (the browser's network TypeError: "Failed to fetch", "Load failed", "NetworkError…", or the
+ * library's timeout) means the SSO can't be reached from this network: say that, by name.
+ */
+export function signInErrorText(e: unknown): string {
+  const unreachable = e instanceof ErrorTimeout ||
+    (e instanceof TypeError && /fetch|network|load failed/i.test(e.message));
+  if (unreachable) {
+    return `Can't reach the MQ sign-in server (${new URL(oidc.issuer).host}) from this network. ` +
+      "Try another connection, such as mobile data.";
+  }
+  return (e instanceof Error && e.message) || "Sign-in did not complete.";
+}
 
 /** Keycloak's own account console: password, authenticator app, sessions. */
 export const accountConsoleUrl = `${oidc.issuer.replace(/\/+$/, "")}/account`;

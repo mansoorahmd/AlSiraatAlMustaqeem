@@ -16,10 +16,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { boot, type Boot } from "./boot";
-import { userManager, signOut } from "./manager";
+import { userManager, signOut, signInErrorText } from "./manager";
 import { accountBlock, onAccountBlock, keepFresh, renew, type AccountBlock } from "./fetch";
 
-const message = (e: unknown) => (e instanceof Error && e.message) || "Sign-in did not complete.";
+const message = signInErrorText;
 const toSignIn = () => userManager.signinRedirect({ state: { returnTo: window.location.hash } });
 
 /** The automatic redirect is attempted once per page load, however often the gate renders. */
@@ -71,7 +71,7 @@ function Gate({ children, startError, onUserChange }: {
   }, [sub, onUserChange]);
 
   // signed out before the app ever showed: go to the SSO, once
-  const failed = error ?? (auth.error ? auth.error.message : null);
+  const failed = error ?? (auth.error ? message(auth.error) : null);
   useEffect(() => {
     if (entered || signedIn || auth.isLoading || failed || autoSignInTried) return;
     autoSignInTried = true;
