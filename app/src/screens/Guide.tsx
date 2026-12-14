@@ -91,8 +91,7 @@ export function Guide() {
             <strong> Free</strong> plan. A maintainer can give you a higher role, or move you to Pro (there's
             no online payment yet).</p>
           <p>The account panel opens from your initials at the top right. It shows your name (the pencil
-            changes it), your role and your email; <em>Manage your sign-in</em> opens the MQ SSO's page for
-            your password and authenticator. <em>Sign out</em> is at its end.</p>
+            changes it), your role and your email. <em>Sign out</em> is at its end.</p>
         </>
       ),
       showMe: { label: "Open the account panel", run: openAccount },

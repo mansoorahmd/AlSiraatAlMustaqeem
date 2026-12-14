@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { remote, RemoteOffline, type Me, type ApiToken } from "../api/remote";
 import { cachedMe, refreshMe } from "../hooks/useMe";
 import { useFeature } from "../lib/features";
-import { signOut, accountConsoleUrl } from "../auth";
+import { signOut } from "../auth";
 import { PlanLock } from "./PlanLock";
 import { HowItWorks } from "./ClipPlayer";
 
@@ -261,14 +261,6 @@ export function AccountSheet() {
         <div className="acct-row">
           <dt>Your research</dt>
           <dd><span className="acct-muted">kept privately in your account — only what you publish is shared</span></dd>
-        </div>
-        <div className="acct-row">
-          <dt>Sign-in</dt>
-          <dd>
-            <a href={accountConsoleUrl} target="_blank" rel="noopener noreferrer">
-              Manage your sign-in (password, authenticator)
-            </a>
-          </dd>
         </div>
       </dl>
 

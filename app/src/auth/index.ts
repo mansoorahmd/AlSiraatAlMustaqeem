@@ -2,4 +2,4 @@
 
 export { AuthGate } from "./AuthGate";
 export { authFetch } from "./fetch";
-export { signOut, accountConsoleUrl } from "./manager";
+export { signOut } from "./manager";

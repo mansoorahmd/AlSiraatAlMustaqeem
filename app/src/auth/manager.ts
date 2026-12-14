@@ -40,9 +40,6 @@ export function signInErrorText(e: unknown): string {
   return (e instanceof Error && e.message) || "Sign-in did not complete.";
 }
 
-/** Keycloak's own account console: password, authenticator app, sessions. */
-export const accountConsoleUrl = `${oidc.issuer.replace(/\/+$/, "")}/account`;
-
 /** Where the app is served from ("/research-gate/" locally, "/" deployed). */
 export const BASE_PATH: string = import.meta.env.BASE_URL;
 

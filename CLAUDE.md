@@ -248,7 +248,7 @@ research surfaces (the board, trails, the mushaf), never in the plumbing.
   input only when editing, with explicit Save/Cancel (Enter saves, Esc cancels).
 - **Labels above controls**, controls full-width in a panel, all sharing **one left edge**.
 - **One primary action per section** (`.ctl.primary`, filled), everything else secondary.
-  Alternative paths ("Manage your sign-in") read as a sentence with a link, not a rival button.
+  Alternative paths read as a sentence with a link, not a rival button.
 - **A screen does one job.** Home is a workbench: what you were reading and what you have in
   flight. Configuration lives in **Settings**, behind the gear in the top bar. If a card doesn't
   answer the screen's question, it belongs somewhere else.
