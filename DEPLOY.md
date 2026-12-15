@@ -3,9 +3,9 @@
 The research server (`server/`) is the one piece that runs in the cloud: it serves the Qur'an
 corpus to every reader's app and MCP, and holds **every reader's research** (private to each account,
 by row-level security), accounts, roles, plans and the community. The same address also serves
-the **web app**: opening `https://<your domain>/` in a browser is the whole thing, nothing to
-install. The desktop app (or `npm start`) runs on the reader's machine instead and talks to the
-same server over HTTPS.
+the **web app**: opening `https://research-gate.mqadmin.site/` in a browser is the whole thing,
+nothing to install. People sign in with the **MQ SSO** (`https://auth.mqadmin.site/realms/mq`,
+client `mq-research-gate`); this server keeps no passwords.
 
 This guide puts it on **one Linux VPS with Docker**: Postgres, the server, and Caddy in front for
 automatic HTTPS, with the web app built into the Caddy image
@@ -13,8 +13,8 @@ automatic HTTPS, with the web app built into the Caddy image
 
 ```
 reader's machine                                  your VPS (docker compose)
-┌──────────────────────┐   HTTPS (cookie or        ┌────────── Caddy :443 ──────────┐
-│ app  (localhost)     │ ── API token) ──────────▶ │  ↓                              │
+┌──────────────────────┐   HTTPS (SSO token or     ┌────────── Caddy :443 ──────────┐
+│ app  (browser)       │ ── API token) ──────────▶ │  ↓                              │
 │ MCP (AI assistant)   │                           │  research server :8100          │
 │                      │                           │  ↓                              │
 │                      │                           │  Postgres: corpus · each        │
@@ -26,9 +26,12 @@ reader's machine                                  your VPS (docker compose)
 
 - A VPS with **2 GB RAM** or more (the corpus indexes live in memory) and ~5 GB disk — e.g. Hetzner
   CX22, DigitalOcean 2 GB, or your own server. Ubuntu 24.04 or Debian 12.
-- A **domain name** you control, e.g. `research.example.org`.
-- **SMTP** credentials for password-reset emails (Google Workspace, Microsoft 365, Mailgun, SES,
-  Postmark, Brevo…).
+- The domain **`research-gate.mqadmin.site`**. It is fixed: the SSO only returns to the
+  redirect URIs registered for the client, `https://research-gate.mqadmin.site/callback` and
+  (after sign-out) `https://research-gate.mqadmin.site/`. The public demo, **`mqrg.duckdns.org`**,
+  has its own (`https://mqrg.duckdns.org/callback`, `https://mqrg.duckdns.org/`, web origin
+  `https://mqrg.duckdns.org`) on the same client. Another name needs new redirect URIs
+  from the SSO's owner first.
 - The corpus file **`quran.db`** (it isn't in git — it's 143 MB).
 
 ## 1. Prepare the server
@@ -54,22 +57,22 @@ can only get a certificate once the name resolves to this machine.
 cd /opt/mqrg/deploy
 cp .env.example .env
 openssl rand -base64 48   # → POSTGRES_PASSWORD
-openssl rand -base64 48   # → AUTH_SECRET
-nano .env                 # DOMAIN, the two secrets, SMTP_*
+nano .env                 # DOMAIN, POSTGRES_PASSWORD
 ```
 
-`deploy/.env` holds secrets — it's git-ignored; keep it that way. **Never change `AUTH_SECRET`**
-after launch (every session is signed with it; changing it signs everyone out).
+`deploy/.env` holds a secret — it's git-ignored; keep it that way. Sign-in needs no secret of its
+own: the server checks the SSO's tokens against the SSO's public keys. `OIDC_ISSUER` and
+`OIDC_CLIENT_ID` default to the production SSO and this app's client.
 
-The server **refuses to start** if the environment is unsafe — no secret, the development
-secret, plain `http://`, SMTP chosen but not configured — and says exactly what to fix.
+The server **refuses to start** if the environment is unsafe — plain `http://`, no issuer, a
+development-only setting — and says exactly what to fix.
 
 ## 3. Start it
 
 ```bash
 docker compose up -d --build
-docker compose logs -f server      # "MQRG research server on port 8100", "email: SMTP ready"
-curl https://research.example.org/health     # {"status":"ok","service":"research-server"}
+docker compose logs -f server      # "MQRG research server on port 8100", "sign-in: SSO access tokens from …"
+curl https://research-gate.mqadmin.site/health     # {"status":"ok","service":"research-server"}
 ```
 
 The server applies any pending database migrations every time it starts.
@@ -93,47 +96,34 @@ Optionally prove it answers exactly like the local copy (takes ~2 minutes):
 
 ## 5. The first maintainer
 
-```bash
-docker compose run --rm server bootstrap you@example.org "Your Name"
-docker compose run --rm server set-password you@example.org 'a long password'
-docker compose run --rm server set-plan you@example.org pro     # so you can read the corpus
-```
-
-(`set-password` puts the password in your shell history — clear it with `history -d`, or change the
-password from the app afterwards.) Everything else — tiers, who can read what, people, invites — is
-done in the app: sign in and open the **Admin** tab.
-
-**Existing data:** if you're moving an existing database, the access migration sets the corpus and
-the community to the `pro` tier — free accounts (including staff) lose access until you grant plans
-in Admin → People or relax the rules in Admin → Who can read.
-
-## 6. Point the app at it
-
-**The web app needs nothing.** `docker compose up -d --build` builds it with the right address and
-Caddy serves it at `https://<your domain>/`. Share that link. Paths that are the app's files (`/`,
-`/assets/…`) are the app, and everything else goes to the server. The server always trusts its own
-address for sign-in, so `TRUSTED_ORIGINS` can stay empty. After changing `DOMAIN`, rebuild so the
-app picks up the new address.
-
-The **desktop app** learns the server's address at **build time**:
+Open `https://research-gate.mqadmin.site/` and sign in with the MQ SSO. That makes your account
+(a student, like every new account). Then promote it:
 
 ```bash
-# desktop installer
-VITE_REMOTE_URL=https://research.example.org npm run desktop:dist
-# or the web build served locally by `npm start`
-VITE_REMOTE_URL=https://research.example.org npm start
+docker compose run --rm server bootstrap you@example.org
 ```
 
-(Windows PowerShell: `$env:VITE_REMOTE_URL="https://research.example.org"; npm run desktop:dist`.)
+Reload the app: the **Admin** tab is there. Everything else — roles, tiers, what each plan may
+use, people — is done in the app. Anyone else becomes staff the same way: they sign in once, and
+a maintainer changes their role in Admin → People.
+
+**Plans and staff:** reading the Qur'an and the other read-assist tools are free to any signed-in
+account by default; the reader's own study (notes, indications, meanings, motifs) and research
+(cases, publishing, the community, the AI assistant) default to the `pro` tier. Moderators and
+maintainers pass every plan gate, so the first maintainer needs no plan. For everyone else, grant
+plans in Admin → People, or relax a rule in Admin → What each plan may use.
+
+## 6. The app
+
+**The web app needs nothing.** `docker compose up -d --build` builds it for the domain (served
+from `/`, signing in with the SSO and returning to `/callback`) and Caddy serves it at
+`https://research-gate.mqadmin.site/`. Share that link. Paths that are the app's files (`/`,
+`/assets/…`) and `/callback` are the app; everything else goes to the server. The server always
+allows its own address (CORS), so `CORS_ORIGINS` can stay empty.
 
 For the **MCP**, readers create a token in the app (Account → *Connect an AI assistant*); the
-config it shows already carries the right `REMOTE_URL`.
-
-The hosted web app is on the server's own address, so its sign-in is an ordinary first-party
-cookie. For a local app, sign-in works across the two sites (the app on `localhost`, the server on your domain) because
-the session cookie is issued `SameSite=None; Secure` over HTTPS. The desktop app is unaffected by
-browser privacy settings; a web browser set to **block all third-party cookies** won't keep the
-sign-in — use the desktop app, or allow cookies for the server's domain.
+config it shows already carries the right address. A token pauses when its owner hasn't signed in
+to the app for `SSO_RECHECK_DAYS` (7 by default), and works again after they do.
 
 ## Running it
 
@@ -165,17 +155,14 @@ disk doesn't survive losing the disk. Restore into a fresh database:
 gunzip -c backups/researchgate-<stamp>.sql.gz | docker compose exec -T db psql -U mqrg -d researchgate
 ```
 
-### Email
-
-`docker compose logs server | grep email` shows whether SMTP connected at startup. To run without email for a while, set
-`EMAIL_TRANSPORT=console`: reset links are then printed to the log instead, and a maintainer can
-still use `set-password`.
-
 ## Security notes
 
 - Only Caddy is exposed (80/443); Postgres and the server are on the private compose network.
+- Sign-in is the SSO's: the server keeps no passwords and no sessions, and checks every request's
+  token against the SSO's published keys.
 - API tokens can read as their user but can't administer or mint tokens — a leaked one is contained
-  by revoking it in the app.
+  by revoking it in the app, and stops by itself once its owner hasn't signed in for
+  `SSO_RECHECK_DAYS`.
 - The server runs as an unprivileged user inside its container.
 - Keep the VPS patched (`sudo apt upgrade`, or enable unattended-upgrades) and update the images
   now and then: `docker compose pull && docker compose up -d --build`.

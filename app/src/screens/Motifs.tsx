@@ -7,6 +7,8 @@ import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { archive, newId } from "../persistence/db";
 import { useAppDispatch } from "../state/store";
+import { MotifSpread } from "../components/research/MotifSpread";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 
@@ -14,6 +16,7 @@ export function Motifs() {
   const dispatch = useAppDispatch();
   const [version, setVersion] = useState(0);
   const refresh = () => setVersion((v) => v + 1);
+  const [open, setOpen] = useState<string | null>(null);
 
   const motifs = useAsync(() => archive.motifs.all(), [version]);
   const roots = useAsync(() => api.listRoots({ limit: 2000 }), []);
@@ -47,10 +50,10 @@ export function Motifs() {
   return (
     <div className="sheet motifs-screen">
       <header className="home-head">
-        <h1 className="quran">بُيوت</h1>
+        <h1>Motifs<HowItWorks screen="motifs" of="Motifs" /></h1>
         <p className="subtitle">
-          Motifs — your own collections of roots that share a linguistic motif. Add roots to a motif
-          from any root's page.
+          Your own collections of roots that share a linguistic motif (<span className="sup-ar" dir="rtl">بُيوت</span>).
+          Add roots to a motif from any root's page.
         </p>
       </header>
 
@@ -62,7 +65,7 @@ export function Motifs() {
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") create(); }}
         />
-        <button className="ink-action" onClick={create} disabled={!newName.trim()}>＋ Create motif</button>
+        <button className="ctl primary" onClick={create} disabled={!newName.trim()}><span className="ml-ic" aria-hidden="true">＋</span>Create motif</button>
       </div>
 
       {motifs.loading && <p className="loading">Opening your motifs…</p>}
@@ -80,7 +83,7 @@ export function Motifs() {
                 onChange={(e) => rename(m.id, e.target.value, m.createdAt)}
               />
               <span className="motif-count">{m.roots.length}</span>
-              <button className="motif-del" title="Delete motif" onClick={() => remove(m.id)}>✕</button>
+              <button className="motif-del" title="Delete motif" aria-label={`Delete the motif ${m.name || "untitled"}`} onClick={() => remove(m.id)}>✕</button>
             </div>
             {m.roots.length === 0 ? (
               <p className="home-empty">No roots yet.</p>
@@ -93,6 +96,15 @@ export function Motifs() {
                 ))}
               </div>
             )}
+            {m.roots.length > 0 && (
+              <div className="motif-spread-bar">
+                <button className="ctl ml-secondary" aria-expanded={open === m.id}
+                  onClick={() => setOpen(open === m.id ? null : m.id)}>
+                  {open === m.id ? "Hide spread" : "Spread"}
+                </button>
+              </div>
+            )}
+            {open === m.id && <MotifSpread roots={m.roots} />}
           </section>
         ))}
       </div>

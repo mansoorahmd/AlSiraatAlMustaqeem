@@ -1,24 +1,29 @@
-// The research-community account panel.
+// The account panel.
 //
 // Built to the pattern people already know from ordinary web apps (see the UI conventions in
-// INSTRUCTIONS.md): an avatar + name + role badge header, values shown as TEXT with a pencil
-// to edit rather than raw inputs left sitting open, labelled rows sharing one left edge, one
-// primary action per section, and sign-out set apart at the end.
+// CLAUDE.md): an avatar + name + role badge + email header, the name shown as TEXT with a pencil
+// to edit, labelled rows sharing one left edge, one primary action per section, and sign-out set
+// apart at the end. Signing in, the password and the authenticator app belong to the MQ SSO;
+// the panel links to its account page for them.
 //
-// The remote is OPTIONAL — if it isn't running we say so plainly and the reader carries on
-// working offline, which is the whole premise (SHARED_RESEARCH.md §2).
+// If the research server can't be reached we say so plainly rather than showing an error.
 
 import { useCallback, useEffect, useState } from "react";
-import { remote, RemoteOffline, type Me, type Role, type RoleLevel, type InviteOut, type ApiToken } from "../api/remote";
+import { remote, RemoteOffline, type Me, type ApiToken } from "../api/remote";
 import { cachedMe, refreshMe } from "../hooks/useMe";
+import { useFeature } from "../lib/features";
+import { signOut } from "../auth";
+import { PlanLock } from "./PlanLock";
+import { HowItWorks } from "./ClipPlayer";
 
-type Status = "loading" | "offline" | "blocked" | "signed-out" | "signed-in";
+type Status = "loading" | "offline" | "blocked" | "missing" | "ready";
 
-/** What the fixed rungs mean; the learner rungs between them (student, scholar, …) are the ladder's. */
+/** What the fixed rungs mean; the learner rungs between them (scholar, …) are the ladder's. */
 const ROLE_HELP: Record<string, string> = {
   reader: "reads the community's work",
+  student: "where every new account starts",
   moderator: "reviews what's published",
-  maintainer: "full authority, can invite",
+  maintainer: "full authority",
 };
 
 /** Up to two initials — the conventional avatar fallback. */
@@ -49,11 +54,13 @@ function mcpConfig(token: string): string {
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "never");
 
 /**
- * "Connect an AI assistant": personal API tokens. The MCP runs headless, so it can't hold a
- * session cookie — it reads the corpus AS YOU with a token instead, and so sees exactly what
- * your plan allows. The secret is shown once, at creation; after that only its prefix.
+ * "Connect an AI assistant": personal API tokens. The MCP runs headless, so it can't sign in
+ * through the SSO — it reads the corpus AS YOU with a token instead, and so sees exactly what
+ * your plan allows. A token stops working once you haven't signed in to the app for a while.
+ * The secret is shown once, at creation; after that only its prefix.
  */
 function AiAssistantSection() {
+  const canAi = useFeature("ai");
   const [tokens, setTokens] = useState<ApiToken[] | null>(null);
   const [label, setLabel] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
@@ -74,7 +81,7 @@ function AiAssistantSection() {
 
   return (
     <section className="acct-section">
-      <h3>Connect an AI assistant</h3>
+      <h3>Connect an AI assistant<HowItWorks clips={["assistant"]} of="Your AI assistant" /></h3>
       <p className="acct-hint">
         The MCP server lets an AI (Claude, etc.) read the Qur’an and propose research as you. Give
         it a token — it then reads exactly what your plan allows. Revoke a token to cut it off.
@@ -97,6 +104,10 @@ function AiAssistantSection() {
         </ul>
       )}
 
+      {!canAi ? (
+        <p className="plan-readonly-note"><PlanLock feature="ai" /> Connecting an AI assistant needs a higher
+          plan — a maintainer can upgrade your account.</p>
+      ) : <>
       <div className="acct-field">
         <label htmlFor="acct-token-label">Name it</label>
         <input id="acct-token-label" placeholder="e.g. Claude on my laptop"
@@ -111,6 +122,7 @@ function AiAssistantSection() {
           {busy ? "Creating…" : "Create token"}
         </button>
       </div>
+      </>}
 
       {fresh && (
         <div className="acct-code-box acct-token-fresh">
@@ -147,41 +159,26 @@ export function AccountSheet() {
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showRedeem, setShowRedeem] = useState(false);
-  const [code, setCode] = useState("");
-  // forgotten password: true once the reset email has been requested
-  const [resetSent, setResetSent] = useState(false);
-  // profile editing — closed by default, opened with the pencil
+  // the name is shown as text; the pencil opens the input
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
-  // invites
-  const [newRole, setNewRole] = useState<Role>("researcher");
-  const [ladder, setLadder] = useState<RoleLevel[]>([]);
-  useEffect(() => { remote.roles().then(setLadder).catch(() => {}); }, []);
-  const [issued, setIssued] = useState<InviteOut | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const canSignIn = email.includes("@") && password.length >= 10;
 
   const refresh = useCallback(async () => {
     setErr(null);
     try {
       const who = await remote.me();
       setMe(who);
-      // keep the app-wide account in step (sign-in/out changes the Admin tab, the banner, …)
-      const key = (m: Me | null) => (m ? [m.id, m.role, m.plan, m.planActive, m.planExpiresAt].join("|") : "");
+      // keep the app-wide account in step (a name or role change shows everywhere)
+      const key = (m: Me | null) => (m ? [m.id, m.displayName, m.role, m.plan, m.planActive, m.planExpiresAt].join("|") : "");
       if (key(who) !== key(cachedMe())) void refreshMe();
       if (who) setNameDraft(who.displayName);
-      setStatus(who ? "signed-in" : "signed-out");
+      setStatus(who ? "ready" : "missing");
     } catch (e) {
       if (e instanceof RemoteOffline) {
         setStatus((await remote.reachable()) ? "blocked" : "offline");
         return;
       }
-      setStatus("signed-out");
+      setStatus("missing");
       setErr((e as Error).message);
     }
   }, []);
@@ -193,46 +190,34 @@ export function AccountSheet() {
     try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
-  const doSignIn = () => guard(async () => {
-    await remote.signIn(email.trim(), password);
-    setPassword("");
-    // Your research follows YOU: claim the local database for this account. If it was
-    // unclaimed, the work you've already done is adopted in place; if this account already
-    // has a database on this machine, that one is opened instead.
-    await refresh();
-  });
-
-  const doRedeem = () => guard(async () => {
-    await remote.redeem({
-      code: code.trim(), email: email.trim(), password,
-    });
-    await remote.signIn(email.trim(), password);
-    setShowRedeem(false); setCode(""); setPassword("");
-    await refresh();
-  });
-
   const saveName = () => guard(async () => {
     await remote.setName(nameDraft);
     setEditingName(false);
     await refresh();
   });
+  const cancelName = () => { setEditingName(false); setNameDraft(me?.displayName ?? ""); };
 
   if (status === "loading") return <p className="acct-note">Checking…</p>;
 
-  if (status === "offline" || status === "blocked") {
+  if (status !== "ready" || !me) {
     return (
       <div className="acct">
+        {err && <p className="acct-error" role="alert">{err}</p>}
         <p className="acct-note">
           {status === "offline" ? (
-            <>The research server isn’t running at <code>{remote.url}</code>. That’s fine — all
-            your study works offline; only publishing and reviewing need it.</>
-          ) : (
+            <>The research server isn’t running at <code>{remote.url}</code>, so your account can’t be
+            shown.</>
+          ) : status === "blocked" ? (
             <>The research server is running but refused this app’s origin
-            (<code>{window.location.origin}</code>). Add it to <code>TRUSTED_ORIGINS</code> and
+            (<code>{window.location.origin}</code>). Add it to the server’s <code>CORS_ORIGINS</code> and
             restart it.</>
+          ) : (
+            <>Your account couldn’t be loaded.</>
           )}
         </p>
-        <button className="ctl" onClick={() => void refresh()}>Try again</button>
+        <div className="acct-actions">
+          <button className="ctl" onClick={() => void refresh()}>Try again</button>
+        </div>
       </div>
     );
   }
@@ -241,175 +226,51 @@ export function AccountSheet() {
     <div className="acct">
       {err && <p className="acct-error" role="alert">{err}</p>}
 
-      {status === "signed-out" && (
-        <>
-          <p className="acct-note">
-            {showRedeem
-              ? "Your invite creates the account. Choose a password now — you’ll use it every time after."
-              : "Sign in to publish research for review and pull the group’s established readings."}
-          </p>
-
-          <div className="acct-field">
-            <label htmlFor="acct-email">Email</label>
-            <input
-              id="acct-email" type="email" autoComplete="email"
-              placeholder="you@example.org" value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          <div className="acct-field">
-            <label htmlFor="acct-pw">Password</label>
-            <input
-              id="acct-pw" type="password"
-              autoComplete={showRedeem ? "new-password" : "current-password"}
-              placeholder={showRedeem ? "at least 10 characters" : ""}
-              value={password} onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !showRedeem && canSignIn) doSignIn(); }}
-            />
-            {showRedeem && <span className="acct-hint">At least 10 characters.</span>}
-          </div>
-
-          {showRedeem && (
-            <div className="acct-field">
-              <label htmlFor="acct-code">Invite code</label>
+      {/* identity header — avatar, name, role, email: the familiar arrangement */}
+      <header className="acct-head">
+        <div className="acct-avatar" aria-hidden>{initials(me)}</div>
+        <div className="acct-who">
+          {editingName ? (
+            <div className="acct-name-edit">
               <input
-                id="acct-code" placeholder="paste the code you were sent"
-                value={code} onChange={(e) => setCode(e.target.value)}
+                aria-label="Display name" autoFocus value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && nameDraft.trim()) void saveName();
+                  if (e.key === "Escape") cancelName();
+                }}
               />
+              <button className="ctl primary" disabled={busy || !nameDraft.trim()} onClick={() => void saveName()}>Save</button>
+              <button className="ctl" onClick={cancelName}>Cancel</button>
+            </div>
+          ) : (
+            <div className="acct-name-row">
+              <span className="acct-name">{me.displayName || me.email.split("@")[0]}</span>
+              <button
+                className="icon-btn" title="Edit your name" aria-label="Edit your name"
+                onClick={() => { setNameDraft(me.displayName); setEditingName(true); }}
+              >✎</button>
             </div>
           )}
+          <span className="acct-email">{me.email}</span>
+          <span className={`role-pill role-${me.role}`} title={ROLE_HELP[me.role] ?? ""}>{me.roleLabel || me.role}</span>
+        </div>
+      </header>
 
-          <div className="acct-actions">
-            {showRedeem ? (
-              <button className="ctl primary" disabled={busy || !code.trim() || !canSignIn} onClick={doRedeem}>
-                {busy ? "Creating your account…" : "Create account"}
-              </button>
-            ) : (
-              <button className="ctl primary" disabled={busy || !canSignIn} onClick={doSignIn}>
-                {busy ? "Signing in…" : "Sign in"}
-              </button>
-            )}
-          </div>
+      <dl className="acct-rows">
+        <div className="acct-row">
+          <dt>Your research</dt>
+          <dd><span className="acct-muted">kept privately in your account — only what you publish is shared</span></dd>
+        </div>
+      </dl>
 
-          <p className="acct-alt">
-            {showRedeem ? (
-              <>Already have an account?{" "}
-                <button className="linkish" onClick={() => setShowRedeem(false)}>Sign in</button></>
-            ) : (
-              <>Have an invite code?{" "}
-                <button className="linkish" onClick={() => setShowRedeem(true)}>Create your account</button></>
-            )}
-          </p>
+      <AiAssistantSection />
 
-          {!showRedeem && (
-            resetSent ? (
-              <p className="acct-hint" role="status">
-                If <strong>{email.trim()}</strong> has an account, a reset link is on its way — it
-                works once, for an hour. Check your spam folder if it doesn’t arrive.
-              </p>
-            ) : (
-              <p className="acct-alt">
-                Forgotten your password?{" "}
-                <button className="linkish" disabled={busy || !email.includes("@")}
-                  title={email.includes("@") ? undefined : "Type your email above first"}
-                  onClick={() => guard(async () => {
-                    await remote.requestPasswordReset(email.trim());
-                    setResetSent(true);
-                  })}>
-                  Email me a reset link
-                </button>
-              </p>
-            )
-          )}
-        </>
-      )}
-
-      {status === "signed-in" && me && (
-        <>
-          {/* identity header — avatar, name, role, email: the familiar arrangement */}
-          <header className="acct-head">
-            <div className="acct-avatar" aria-hidden>{initials(me)}</div>
-            <div className="acct-who">
-              {editingName ? (
-                <div className="acct-name-edit">
-                  <input
-                    aria-label="Display name" autoFocus value={nameDraft}
-                    onChange={(e) => setNameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && nameDraft.trim()) saveName();
-                      if (e.key === "Escape") { setEditingName(false); setNameDraft(me.displayName); }
-                    }}
-                  />
-                  <button className="ctl primary" disabled={busy || !nameDraft.trim()} onClick={saveName}>Save</button>
-                  <button className="ctl" onClick={() => { setEditingName(false); setNameDraft(me.displayName); }}>
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <div className="acct-name-row">
-                  <span className="acct-name">{me.displayName || me.email.split("@")[0]}</span>
-                  <button
-                    className="icon-btn" title="Edit your name" aria-label="Edit your name"
-                    onClick={() => { setNameDraft(me.displayName); setEditingName(true); }}
-                  >✎</button>
-                </div>
-              )}
-              <span className="acct-email">{me.email}</span>
-              <span className={`role-pill role-${me.role}`} title={ROLE_HELP[me.role] ?? ""}>{me.roleLabel || me.role}</span>
-            </div>
-          </header>
-
-          <dl className="acct-rows">
-            <div className="acct-row">
-              <dt>Your research</dt>
-              <dd><span className="acct-muted">kept privately in your account — only what you publish is shared</span></dd>
-            </div>
-          </dl>
-
-          {me.role === "maintainer" && (
-            <section className="acct-section">
-              <h3>Invite a researcher</h3>
-              <div className="acct-field">
-                <label htmlFor="acct-role">They can</label>
-                <select id="acct-role" value={newRole} onChange={(e) => setNewRole(e.target.value as Role)}>
-                  {ladder.map((r) => (
-                    <option key={r.name} value={r.name}>{r.label || r.name}{ROLE_HELP[r.name] ? ` — ${ROLE_HELP[r.name]}` : ""}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="acct-actions">
-                <button className="ctl primary" disabled={busy}
-                  onClick={() => guard(async () => {
-                    setIssued(await remote.createInvite({ role: newRole, expiresInDays: 30 }));
-                    setCopied(false);
-                  })}>
-                  {busy ? "Creating…" : "Create invite"}
-                </button>
-              </div>
-              {issued && (
-                <div className="acct-code-box">
-                  <code>{issued.code}</code>
-                  <button className="ctl"
-                    onClick={() => { void navigator.clipboard?.writeText(issued.code); setCopied(true); }}>
-                    {copied ? "Copied" : "Copy"}
-                  </button>
-                  <span className="acct-hint">Single use, expires in 30 days.</span>
-                </div>
-              )}
-            </section>
-          )}
-
-          <AiAssistantSection />
-
-          <div className="acct-footer">
-            <button className="ctl" disabled={busy}
-              onClick={() => guard(async () => { await remote.signOut(); await refresh(); })}>
-              Sign out
-            </button>
-          </div>
-        </>
-      )}
+      <div className="acct-footer">
+        <button className="ctl" onClick={() => void signOut().catch((e) => setErr((e as Error).message))}>
+          Sign out
+        </button>
+      </div>
     </div>
   );
 }

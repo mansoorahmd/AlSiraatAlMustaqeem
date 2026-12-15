@@ -1,5 +1,7 @@
 # --- secrets ---
 .env
+# the app's configuration holds nothing secret (a public SSO client and addresses)
+!app/.env
 
 # --- node ---
 node_modules/
@@ -51,3 +53,6 @@ deploy/corpus/
 
 # test logins (passwords for the deployed server) — see server/src/test-users-cli.ts
 test-users.csv
+
+# third-party source datasets (downloaded, not ours; see each folder's LICENSE)
+sources/

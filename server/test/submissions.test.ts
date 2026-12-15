@@ -37,8 +37,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec("DELETE FROM submission_items; DELETE FROM submissions; DELETE FROM users;");
   const rows = (await r.query(
-    `INSERT INTO users (email, role) VALUES
-       ('author@example.org','researcher'), ('other@example.org','researcher')
+    `INSERT INTO users (sso_sub, email, role) VALUES
+       ('author@example.org', 'author@example.org','researcher'), ('other@example.org', 'other@example.org','researcher')
      RETURNING id, email`,
   )) as { id: string; email: string }[];
   author = rows.find((x) => x.email.startsWith("author"))!.id;

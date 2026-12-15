@@ -1,0 +1,123 @@
+<!doctype html>
+<!--
+  The stage for a "how it works" clip. The app shows this page in a sandboxed frame
+  (components/ClipPlayer.tsx), hands it one clip (clips/<id>.json) and then the time to draw.
+  It only draws: the clock, the controls and the choice of clip are the app's. No sound.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Amiri+Quran&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f5; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+    transform-origin: 0 0; --sans: Inter, system-ui, sans-serif; --serif: "Amiri Quran", serif; }
+  .scene { position: absolute; inset: 0; }
+</style>
+<style id="clip-css"></style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const say = (msg) => window.parent.postMessage(msg, "*");
+
+  // the stage is always 1920 × 1080; fit it into whatever the frame is
+  const fit = () => {
+    const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const x = (window.innerWidth - 1920 * k) / 2, y = (window.innerHeight - 1080 * k) / 2;
+    stage.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + k.toFixed(5) + ")";
+  };
+  window.addEventListener("resize", fit);
+  fit();
+
+  // what a scene is written against
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const seg = (t, a, b) => clamp01((t - a) / (b - a));
+  const eo = (x) => 1 - Math.pow(1 - x, 3);
+  const ei = (x) => x * x * x;
+  const eio = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const defs = {};
+  const base = {
+    seg, eo, ei, eio, lerp, clamp01,
+    TextFx: { fadeFromRight(el, t, t0) { el.style.opacity = eo(seg(t, t0, t0 + 0.6)); } },
+    h(html) { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; },
+    scene(id, def) { defs[id] = def; },
+    score() {},
+  };
+
+  let scenes = [];   // { id, start, dur, def, box }
+  let total = 0;
+  let failed = false;
+
+  const fail = (where, e) => {
+    if (failed) return;
+    failed = true;
+    say({ type: "clip-error", message: where + ": " + (e && e.message ? e.message : String(e)) });
+  };
+
+  // A scene is built the first time it is shown, while it is the one on screen: several measure
+  // where their own buttons landed, and a hidden box measures as nothing.
+  const draw = (T) => {
+    if (failed || !scenes.length) return;
+    const t = Math.max(0, Math.min(total, T));
+    let s = scenes[scenes.length - 1];
+    for (const c of scenes) if (t < c.start + c.dur) { s = c; break; }
+    try {
+      if (!s.box) {
+        s.box = document.createElement("div");
+        s.box.className = "scene";
+        stage.appendChild(s.box);
+        for (const c of scenes) if (c.box) c.box.style.display = c === s ? "" : "none";
+        s.kit = Object.assign({}, base, { stage: s.box, W: 1920, H: 1080 });
+        if (s.def.init) s.def.init(s.kit);
+      } else {
+        for (const c of scenes) if (c.box) c.box.style.display = c === s ? "" : "none";
+      }
+      s.def.render(t - s.start, s.kit);
+    } catch (e) { fail("scene " + s.id, e); }
+  };
+
+  const fontsIn = () => {
+    const wanted = ['400 16px Inter', '500 16px Inter', '600 16px Inter', '700 16px Inter', '16px "Amiri Quran"'];
+    const all = Promise.all(wanted.map((f) => document.fonts.load(f, "aب"))).then(() => document.fonts.ready);
+    // a slow or blocked font must not hold the clip back for ever
+    return Promise.race([all, new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+  };
+
+  const load = async (clip) => {
+    try {
+      document.getElementById("clip-css").textContent = clip.css;
+      document.body.style.background = clip.background || "#f4f4f5";
+      await fontsIn();
+      new Function("kit", clip.shared)(base);
+      let at = 0;
+      scenes = clip.scenes.map((s) => {
+        new Function("kit", clip.code[s.id])(base);
+        if (!defs[s.id]) throw new Error("no scene " + s.id);
+        const row = { id: s.id, start: at, dur: s.dur, def: defs[s.id], box: null, kit: null };
+        at += s.dur;
+        return row;
+      });
+      total = at;
+      draw(0);
+      if (!failed) say({ type: "clip-loaded", duration: total });
+    } catch (e) { fail("load", e); }
+  };
+
+  let loaded = false;
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || !e.data) return;
+    if (e.data.type === "clip-load" && !loaded) { loaded = true; load(e.data.clip); }
+    else if (e.data.type === "clip-time") draw(Number(e.data.t) || 0);
+  });
+  say({ type: "clip-ready" });
+})();
+</script>
+</body>
+</html>

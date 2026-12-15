@@ -12,9 +12,13 @@ import { archive, fetchFormStatus } from "../persistence/db";
 import {
   normalizeCase, createSubjectCase, openOrCreateRootCase, openOrCreateAyahCase,
 } from "../cases/ops";
-import type { SubjectType } from "../persistence/types";
+import type { SubjectType, TrailRecord } from "../persistence/types";
 import { useAppState, useAppDispatch } from "../state/store";
 import { ShareButton } from "../components/ShareButton";
+import { useFeature, useFeatureCatalog, lockReason } from "../lib/features";
+import { announcePlanLock } from "../api/client";
+import { PlanLock } from "../components/PlanLock";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 const vsort = (k: string) => {
@@ -32,6 +36,12 @@ export function Home() {
   const chapter = useAsync(() => api.chapter(contSurah), [contSurah]);
   // "＋ new" — a case on a phrase or a theme, not anchored to a root or an āyah
   const [newCaseOpen, setNewCaseOpen] = useState(false);
+  // "New here?" — offers the walkthrough (screens/Guide.tsx) and the one-minute clip of the app
+  // in use, until it's dismissed on this device. Both stay in the Guide, under ? in the top bar.
+  const [guideHidden, setGuideHidden] = useState(() => { try { return localStorage.getItem("guide.hidden") === "1"; } catch { return false; } });
+  const hideGuide = () => { setGuideHidden(true); try { localStorage.setItem("guide.hidden", "1"); } catch { /* private window */ } };
+  const canCases = useFeature("cases");
+  const catalog = useFeatureCatalog();
   const [newType, setNewType] = useState<SubjectType>("phrase");
   const [newSubject, setNewSubject] = useState("");
   const [newTitle, setNewTitle] = useState("");
@@ -61,9 +71,13 @@ export function Home() {
     dispatch({ type: "setActiveCase", caseId: id });
     dispatch({ type: "setTab", tab: "investigate" });
   };
-  const openTrail = (id: string) => {
-    dispatch({ type: "setActiveTrail", trailId: id });
-    dispatch({ type: "setTab", tab: "read" });
+  // resume where the trail left off — its latest hop. Without a verse to land on the Reading
+  // Room would open its surah index, not the reader.
+  const openTrail = (t: TrailRecord) => {
+    dispatch({ type: "setActiveTrail", trailId: t.id });
+    const last = t.hops[t.hops.length - 1];
+    if (last) dispatch({ type: "jumpToVerse", verseKey: last.verseKey, wordPosition: last.wordPosition });
+    else dispatch({ type: "setTab", tab: "read" });
   };
 
   return (
@@ -83,6 +97,16 @@ export function Home() {
           </span>
           <span className="resume-go" aria-hidden>→</span>
         </button>
+
+        {!guideHidden && (
+          <div className="guide-invite">
+            <span><strong>New here?</strong> A short walkthrough shows you around — reading, following a root,
+              your own study, and what your plan includes. A one-minute clip shows the app in use.</span>
+            <button className="ctl primary" onClick={() => dispatch({ type: "setTab", tab: "guide" })}>Open the guide</button>
+            <HowItWorks clips={["overview"]} label="Watch the tour" />
+            <button className="ctl" title="Hide — the guide and its clips stay under ? in the top bar" onClick={hideGuide}>Not now</button>
+          </div>
+        )}
 
         <div className="home-counts">
           <button className="count" onClick={() => dispatch({ type: "setTab", tab: "investigate" })}>
@@ -106,8 +130,8 @@ export function Home() {
             <button
               className="ctl home-card-act"
               title="Open a case on a phrase or a theme — not tied to one root or āyah"
-              onClick={() => setNewCaseOpen((o) => !o)}
-            >＋ new</button>
+              onClick={() => (canCases ? setNewCaseOpen((o) => !o) : announcePlanLock(lockReason("cases", catalog)))}
+            >＋ new{!canCases && <> <PlanLock feature="cases" /></>}</button>
           </h2>
 
           {/* a case that isn't anchored to a root or an āyah: a phrase, or a theme */}
@@ -232,10 +256,10 @@ export function Home() {
             <ul className="home-list">
               {recentTrails.slice(0, 6).map((t) => (
                 <li key={t.id}>
-                  <button className="home-row" onClick={() => openTrail(t.id)}>
+                  <button className="home-row" onClick={() => openTrail(t)}>
                     <span className="home-trail">➶</span>
                     <span className="home-row-main quran">{t.name || t.subject || "trail"}</span>
-                    <span className="home-row-meta">{t.hops.length} hops</span>
+                    <span className="home-row-meta">{t.hops.length} hop{t.hops.length === 1 ? "" : "s"}</span>
                   </button>
                 </li>
               ))}

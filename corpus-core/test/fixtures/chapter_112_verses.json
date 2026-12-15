@@ -16,6 +16,7 @@
       {
         "position": 1,
         "arabic": "قُلْ",
+        "form": "قُلْ",
         "gloss": "Say",
         "transliteration": "qul",
         "lemma": "قَالَ",
@@ -27,6 +28,7 @@
       {
         "position": 2,
         "arabic": "هُوَ",
+        "form": "هُوَ",
         "gloss": "He",
         "transliteration": "huwa",
         "lemma": null,
@@ -38,6 +40,7 @@
       {
         "position": 3,
         "arabic": "ٱللَّهُ",
+        "form": "ٱللَّهُ",
         "gloss": "(is) Allah",
         "transliteration": "l-lahu",
         "lemma": "ٱللَّه",
@@ -49,6 +52,7 @@
       {
         "position": 4,
         "arabic": "أَحَدٌ",
+        "form": "أَحَدٌ",
         "gloss": "the One",
         "transliteration": "aḥadun",
         "lemma": "أَحَد",
@@ -60,6 +64,7 @@
       {
         "position": 5,
         "arabic": null,
+        "form": null,
         "gloss": "(1)",
         "transliteration": null,
         "lemma": null,
@@ -87,6 +92,7 @@
       {
         "position": 1,
         "arabic": "ٱللَّهُ",
+        "form": "ٱللَّهُ",
         "gloss": "Allah",
         "transliteration": "al-lahu",
         "lemma": "ٱللَّه",
@@ -98,6 +104,7 @@
       {
         "position": 2,
         "arabic": "ٱلصَّمَدُ",
+        "form": "صَّمَدُ",
         "gloss": "the Eternal, the Absolute",
         "transliteration": "l-ṣamadu",
         "lemma": "صَّمَد",
@@ -109,6 +116,7 @@
       {
         "position": 3,
         "arabic": null,
+        "form": null,
         "gloss": "(2)",
         "transliteration": null,
         "lemma": null,
@@ -136,6 +144,7 @@
       {
         "position": 1,
         "arabic": "لَمْ",
+        "form": "لَمْ",
         "gloss": "Not",
         "transliteration": "lam",
         "lemma": "لَم",
@@ -147,6 +156,7 @@
       {
         "position": 2,
         "arabic": "يَلِدْ",
+        "form": "يَلِدْ",
         "gloss": "He begets",
         "transliteration": "yalid",
         "lemma": "وَلَدَ",
@@ -158,6 +168,7 @@
       {
         "position": 3,
         "arabic": "وَلَمْ",
+        "form": "لَمْ",
         "gloss": "and not",
         "transliteration": "walam",
         "lemma": "لَم",
@@ -169,6 +180,7 @@
       {
         "position": 4,
         "arabic": "يُولَدْ",
+        "form": "يُولَدْ",
         "gloss": "He is begotten",
         "transliteration": "yūlad",
         "lemma": "وَلَدَ",
@@ -180,6 +192,7 @@
       {
         "position": 5,
         "arabic": null,
+        "form": null,
         "gloss": "(3)",
         "transliteration": null,
         "lemma": null,
@@ -207,6 +220,7 @@
       {
         "position": 1,
         "arabic": "وَلَمْ",
+        "form": "لَمْ",
         "gloss": "And not",
         "transliteration": "walam",
         "lemma": "لَم",
@@ -218,6 +232,7 @@
       {
         "position": 2,
         "arabic": "يَكُن",
+        "form": "يَكُن",
         "gloss": "is",
         "transliteration": "yakun",
         "lemma": "كَانَ",
@@ -229,6 +244,7 @@
       {
         "position": 3,
         "arabic": "لَّهُۥ",
+        "form": "هُۥ",
         "gloss": "for Him",
         "transliteration": "lahu",
         "lemma": null,
@@ -240,6 +256,7 @@
       {
         "position": 4,
         "arabic": "كُفُوًا",
+        "form": "كُفُوًا",
         "gloss": "equivalent",
         "transliteration": "kufuwan",
         "lemma": "كُفُو",
@@ -251,6 +268,7 @@
       {
         "position": 5,
         "arabic": "أَحَدٌۢ",
+        "form": "أَحَدٌۢ",
         "gloss": "any [one]",
         "transliteration": "aḥadun",
         "lemma": "أَحَد",
@@ -262,6 +280,7 @@
       {
         "position": 6,
         "arabic": null,
+        "form": null,
         "gloss": "(4)",
         "transliteration": null,
         "lemma": null,

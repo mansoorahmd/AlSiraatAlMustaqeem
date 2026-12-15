@@ -1,19 +1,12 @@
-// The remote research-channel HTTP surface.
-//
-//   /api/auth/*            Better Auth (magic-link sign-in, session) — mounted raw
-//   POST /invites          issue an invite            [maintainer]
-//   POST /invites/redeem   redeem one (creates the account)   [public — the code IS the auth]
-//   GET  /me               who am I, and what may I do        [any signed-in user]
-//   POST /me/local-id      bind this device's local_id        [any signed-in user]
-//
-// Submission / review / pull routes land in Phases 4–7, guarded by requireRole.
+// The research server's HTTP surface: accounts, roles and plans, the corpus (/corpus), each
+// account's research (/research), the community (submissions, claims, review), admin, and the
+// hosted MCP (/mcp). The route table, with who may call what, is in SERVER.md ("Routes").
 
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { auth } from "./auth.js";
 import { config } from "./config.js";
 import { pgRunner } from "./db.js";
-import { sessionMiddleware } from "./session.js";
+import { sessionMiddleware, type SessionDeps } from "./session.js";
 import { requireRole, requireSession, isStaff, type Env } from "./roles.js";
 import {
   requireFeature, validAudience, makeAudienceCheck, listRoles, setRoleLevel, removeRoleLevel,
@@ -21,11 +14,12 @@ import {
 } from "./role-ladder.js";
 import { loadTiers, rankOf, setTier, removeTier, TierError, FREE } from "./plans.js";
 import {
-  requireResource, wholeMin, canRead, listRules, setRule, removeRule, isResourceKind,
+  requirePlanFeature, requireCorpusFeature, requireResearchFeature, featureMin, featuresFor, canRead,
+  listRules, setRule, removeRule, isResourceKind,
 } from "./resource-access.js";
 import { createToken, listTokens, revokeToken } from "./api-tokens.js";
-import { RESET_PAGE, RESET_PAGE_HEADERS } from "./reset-page.js";
 import { listUsers, setRole, listResources, isUserId, AdminError } from "./admin.js";
+import { FEATURES, FEATURE_GROUPS } from "./plan-features.js";
 import { corpusApp } from "./corpus/serve.js";
 import { pgCorpus } from "./corpus/pg-corpus.js";
 import { createCorpusServices, type CorpusServices } from "../../corpus-core/src/corpus-services.js";
@@ -35,11 +29,7 @@ import { researchApp } from "./research/serve.js";
 /** The corpus services over Postgres — one set per process, so their in-memory indexes are built
  *  once. server.ts warms them at startup. */
 export const cloudCorpus: CorpusServices = createCorpusServices(pgCorpus(corpusRunner));
-import {
-  createInvite, bindLocalId, loadPrincipal, setDisplayName,
-  validateInvite, emailTaken, finishRedeem, InviteError,
-  setPlan, userIdByEmail,
-} from "./invites.js";
+import { loadPrincipal, setDisplayName, setPlan, userIdByEmail, AccountLookupError } from "./accounts.js";
 import {
   createSubmission, listMine, getSubmission, SubmissionError, type SubmissionItemInput,
 } from "./submissions.js";
@@ -48,49 +38,30 @@ import {
   setAudience,
   divergencesAgainstGlobal, communityReadingsFor, ClaimError, type SubjectKind, type Decision,
 } from "./claims.js";
-import { pullSince, STREAMS, type Cursors } from "./pull.js";
 import { mountMcp } from "./mcp-http.js";
 
-export function createApp(): Hono<Env> {
+/** `session` swaps how a bearer is checked (tests sign tokens with a local key). */
+export function createApp(opts: { session?: Partial<SessionDeps> } = {}): Hono<Env> {
   const app = new Hono<Env>();
 
-  // Credentialed CORS for the app's origins (must be an explicit list, never "*"). This has to
-  // cover EVERY route the app calls — /me and /invites too, not just the auth endpoints — or the
-  // browser blocks the request and the app can't tell that apart from the server being down.
-  app.use("*", cors({ origin: config.trustedOrigins, credentials: true }));
-
-  // Registration is invite-only, so the public sign-up endpoint is closed. Email+password is
-  // enabled for SIGN-IN, and the only thing allowed to create an account is /invites/redeem,
-  // which calls auth.api.signUpEmail internally (a server-side call, not this HTTP route).
-  // This must be registered BEFORE the catch-all below.
-  app.post("/api/auth/sign-up/email", (c) =>
-    c.json({ detail: "registration is invite-only — redeem an invite code" }, 403));
-
-  // Better Auth speaks Web-standard Request/Response — hand it the raw request
-  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+  // CORS for the app's origins (config.corsOrigins). It has to cover EVERY route the app calls,
+  // or the browser blocks the request and the app can't tell that apart from the server being
+  // down. No credentials: the app sends its SSO access token as a bearer, never a cookie. The 401
+  // header is exposed so the app can see an invalid_token answer.
+  app.use("*", cors({
+    origin: config.corsOrigins,
+    allowHeaders: ["Authorization", "Content-Type"],
+    exposeHeaders: ["WWW-Authenticate"],
+    maxAge: 600,
+  }));
 
   app.get("/health", (c) => c.json({ status: "ok", service: "research-server" }));
-
-  // where a password-reset email lands (reset-page.ts); the reset itself is Better Auth's
-  app.get("/reset-password", (c) => c.body(RESET_PAGE, 200, RESET_PAGE_HEADERS));
-
-  // Where a verified magic link lands. Two jobs: tell a human it worked, and give the desktop
-  // sign-in window a URL it can recognise so it knows the cookie is set and can close itself.
-  app.get("/signed-in", (c) =>
-    c.html(
-      `<!doctype html><meta charset="utf-8"><title>Signed in</title>
-       <style>body{font-family:Georgia,serif;background:#f4f1ea;color:#3b3226;
-         display:grid;place-items:center;height:100vh;margin:0;text-align:center}
-         p{max-width:22rem;line-height:1.5}</style>
-       <div><h1>Signed in</h1>
-       <p>You can close this window and return to MQ Research Gate.</p></div>`,
-    ));
 
   // the hosted MCP (mcp-http.ts) — it checks its own token and calls the routes below in-process
   mountMcp(app);
 
   // everything below may know who the caller is
-  app.use("*", sessionMiddleware);
+  app.use("*", sessionMiddleware(opts.session));
 
   app.get("/me", requireRole("reader"), async (c) => {
     const me = c.get("user")!;
@@ -100,14 +71,15 @@ export function createApp(): Hono<Env> {
     return c.json({
       id: me.id, role: me.role,
       email: p?.email ?? "", displayName: p?.displayName ?? "",
-      localId: p?.localId ?? null,
       // The billing axis. `planActive` = this account may read the community resource right now
       // (its tier, not lapsed) — the flag the app's community UI reads. Never infer from the name.
       plan,
       planLabel: tiers.get(plan)?.label ?? plan,
       planRank: rankOf(tiers, plan),
       planExpiresAt: me.planExpiresAt ?? null,
-      planActive: canRead(me, await wholeMin(pgRunner, "community"), tiers),
+      planActive: canRead(me, await featureMin(pgRunner, "community"), tiers),
+      // every plan feature → may this account use it (plan-features.ts); the app shows the locks
+      features: await featuresFor(pgRunner, me),
       // the role axis: its place on the ladder, and whether publishing is open to it
       roleRank: p?.roleRank ?? null,
       roleLabel: (await listRoles(pgRunner)).find((x) => x.name === me.role)?.label || me.role,
@@ -122,12 +94,11 @@ export function createApp(): Hono<Env> {
     const body = (await c.req.json().catch(() => ({}))) as
       { email?: string; plan?: string; expiresInDays?: number | null };
     if (!body.email || !body.plan) return c.json({ detail: "email and plan are required" }, 422);
-    const userId = await userIdByEmail(pgRunner, body.email);
-    if (!userId) return c.json({ detail: `no account for ${body.email}` }, 404);
     try {
+      const userId = await userIdByEmail(pgRunner, body.email);   // unknown 404, shared 409
       await setPlan(pgRunner, { userId, plan: body.plan, expiresInDays: body.expiresInDays ?? null });
     } catch (e) {
-      if (e instanceof TierError) return c.json({ detail: e.message }, e.status as 400);
+      if (e instanceof TierError || e instanceof AccountLookupError) return c.json({ detail: e.message }, e.status as 400);
       throw e;
     }
     return c.json({ ok: true, email: body.email.trim().toLowerCase(), plan: body.plan });
@@ -160,6 +131,11 @@ export function createApp(): Hono<Env> {
   // --- resources are plan-based (resource-access.ts); features below are role-based ---
   // Public read, so the app can say what a resource needs BEFORE the reader hits a 401/402.
   app.get("/resource-access", async (c) => c.json(await listRules(pgRunner)));
+  // every plan feature, in its group, with what it needs — the Admin screen's list
+  app.get("/plan-features", async (c) => c.json({
+    groups: FEATURE_GROUPS,
+    features: await Promise.all(FEATURES.map(async (f) => ({ ...f, minPlan: await featureMin(pgRunner, f.key) }))),
+  }));
 
   /** Set a resource's minimum tier: {minPlan: "<tier>" | "free" | null (= public)}. */
   app.put("/resource-access/:kind/:key", requireRole("maintainer"), async (c) => {
@@ -256,10 +232,12 @@ export function createApp(): Hono<Env> {
     c.json(await listResources(corpusRunner, pgRunner)));
 
   // The Qur'an corpus itself, from Postgres — a RESOURCE, so its gate is the corpus plan rule.
-  app.use("/corpus/*", requireResource("corpus", pgRunner));
+  app.use("/corpus/*", requireCorpusFeature(pgRunner));
   app.route("/corpus", corpusApp(cloudCorpus, pgRunner));
 
   // --- each account's own research (research/serve.ts): private, by row-level security ---
+  // a locked interaction / research feature is read-only: its writes are refused here
+  app.use("/research/*", requireResearchFeature(pgRunner));
   app.route("/", researchApp(researchConnections) as never);
 
   app.post("/me/name", requireRole("reader"), async (c) => {
@@ -276,7 +254,7 @@ export function createApp(): Hono<Env> {
     c.json(await listTokens(pgRunner, c.get("user")!.id)));
 
   /** Mint a token. Its secret is in this response and nowhere else — show it once. */
-  app.post("/me/tokens", requireRole("reader"), requireSession, async (c) => {
+  app.post("/me/tokens", requireRole("reader"), requireSession, requirePlanFeature("ai", pgRunner), async (c) => {
     const { label } = (await c.req.json().catch(() => ({}))) as { label?: unknown };
     const name = typeof label === "string" && label.trim() ? label.trim().slice(0, 80) : "MCP";
     return c.json(await createToken(pgRunner, c.get("user")!.id, name), 201);
@@ -287,18 +265,12 @@ export function createApp(): Hono<Env> {
     return ok ? c.json({ ok: true }) : c.json({ detail: "no such token of yours" }, 404);
   });
 
-  app.post("/me/local-id", requireRole("reader"), async (c) => {
-    const { localId } = (await c.req.json().catch(() => ({}))) as { localId?: string };
-    if (!localId) return c.json({ detail: "localId is required" }, 422);
-    await bindLocalId(pgRunner, c.get("user")!.id, localId);
-    return c.json({ ok: true });
-  });
-
   // --- submissions: local research offered upstream (Phase 4, additive kinds only) ---
   // Publishing is a FEATURE, so it is role-based: at least the role the maintainer set for it
   // (feature_access; researcher by default). The publisher proposes who may see it (audience).
+  // Only from a signed-in session: an AI assistant's token may suggest, never publish.
   const publish = requireFeature("publish", pgRunner);
-  app.post("/submissions", requireRole("reader"), publish, async (c) => {
+  app.post("/submissions", requireRole("reader"), requireSession, publish, requirePlanFeature("publish", pgRunner), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as
       { items?: SubmissionItemInput[]; supersedes?: string | null; audience?: unknown };
     try {
@@ -329,8 +301,8 @@ export function createApp(): Hono<Env> {
 
   // --- claims: contending readings, review, establishment, dissent (Phase 5) ---
 
-  /** Offer your reading of a form or root. Must carry its argument (§12.1). A feature → role. */
-  app.post("/claims", requireRole("reader"), publish, async (c) => {
+  /** Offer your reading of a form or root. Must carry its argument (DESIGN.md §6). A feature → role. */
+  app.post("/claims", requireRole("reader"), requireSession, publish, requirePlanFeature("publish", pgRunner), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as
       { subjectKind?: SubjectKind; subjectValue?: string; payload?: never; audience?: unknown };
     try {
@@ -349,7 +321,7 @@ export function createApp(): Hono<Env> {
 
   // Everything below that READS the community's work is the community RESOURCE — plan-based,
   // one rule. (These were role-only before, which let a free account read paid readings.)
-  const community = requireResource("community", pgRunner);
+  const community = requirePlanFeature("community", pgRunner);
 
   /** Every reading of a subject, and the group's current one — what a reader compares. */
   // Each published result has an audience (a minimum role and plan); every read below shows the
@@ -382,7 +354,7 @@ export function createApp(): Hono<Env> {
    * readings and return the differences. The community resource — the group's readings never
    * land on the client's disk, so the gate is real.
    */
-  app.post("/divergences", community, async (c) => {
+  app.post("/divergences", requirePlanFeature("divergences", pgRunner), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { forms?: unknown };
     const forms = body.forms ?? [];
     // shape-checked and capped: each form costs queries, so an unbounded list could tie up the pool
@@ -406,23 +378,6 @@ export function createApp(): Hono<Env> {
       root: c.req.query("root") || null,
       lemma: c.req.query("lemma") || null,
     }, await canSee(c))));
-
-  /**
-   * The pull (Phase 6). A cursor walk over append-only streams: give me everything with
-   * `seq` greater than what I already have. Replayable, so a client offline for months just
-   * asks again, and a full resync is `since=0` — which is safe precisely because everything
-   * here lands in the client's DERIVED tables.
-   */
-  app.get("/pull", community, async (c) => {
-    const limit = Math.min(Number(c.req.query("limit") ?? 500), 2000);
-    // One position per stream — each table's `seq` is its own sequence, so a single shared
-    // cursor would run one stream's counter ahead of another's and skip rows. An omitted
-    // stream starts at 0, which is a full resync of that stream and always safe.
-    const since = Object.fromEntries(
-      STREAMS.map((s) => [s, Number(c.req.query(s) ?? 0) || 0]),
-    ) as Cursors;
-    return c.json(await pullSince(pgRunner, since, limit, await canSee(c)));
-  });
 
   /**
    * Approve or object. Establishment is decided here: approvals ≥ requiredApprovals AND
@@ -452,7 +407,7 @@ export function createApp(): Hono<Env> {
     }
   });
 
-  /** A maintainer establishing directly — §4 grants the authority; it's recorded as their act. */
+  /** A maintainer establishing directly (DESIGN.md §6); it is recorded as their act. */
   app.post("/claims/:id/versions/:version/establish", requireRole("maintainer"), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { comment?: string; audience?: unknown };
     try {
@@ -467,50 +422,6 @@ export function createApp(): Hono<Env> {
     } catch (e) {
       if (e instanceof ClaimError) return c.json({ detail: e.message }, e.status as 400);
       throw e;
-    }
-  });
-
-  app.post("/invites", requireRole("maintainer"), async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { role?: string; expiresInDays?: number };
-    try {
-      const invite = await createInvite(pgRunner, {
-        issuedBy: c.get("user")!.id,
-        role: body.role as never,
-        expiresInDays: body.expiresInDays,
-      });
-      return c.json(invite, 201);
-    } catch (e) {
-      return c.json({ detail: (e as Error).message }, (e instanceof InviteError ? e.status : 400) as 400);
-    }
-  });
-
-  // Public: the invite code is the credential. Creates the account WITH a password, so every
-  // later sign-in is just email + password — no email transport, and no magic link to shuttle
-  // into the desktop app. Better Auth creates the user (it owns password hashing, storing it in
-  // `account`); we then apply the invite's role and burn the code.
-  app.post("/invites/redeem", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as
-      { code?: string; email?: string; password?: string; displayName?: string; localId?: string };
-    if (!body.code || !body.email || !body.password) {
-      return c.json({ detail: "code, email and password are required" }, 422);
-    }
-    const email = body.email.trim().toLowerCase();
-    try {
-      const invite = await validateInvite(pgRunner, body.code);
-      if (await emailTaken(pgRunner, email)) {
-        throw new InviteError("an account already exists for that email", 409);
-      }
-      const created = await auth.api.signUpEmail({
-        body: { email, password: body.password, name: body.displayName?.trim() || "" },
-      });
-      const userId = String(created.user.id);
-      await finishRedeem(pgRunner, { code: body.code, userId, role: invite.role, localId: body.localId });
-      return c.json({ userId, email, role: invite.role }, 201);
-    } catch (e) {
-      if (e instanceof InviteError) return c.json({ detail: e.message }, e.status as 400);
-      // Better Auth rejects e.g. too-short passwords with its own APIError
-      const msg = (e as Error).message || "could not create the account";
-      return c.json({ detail: msg }, 400);
     }
   });
 

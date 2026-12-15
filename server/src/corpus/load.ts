@@ -106,6 +106,16 @@ async function copyTable(
   return n;
 }
 
+/** The source's readings_* keys (the variant readings' draft status, build date and sources,
+ *  written by qiraat-build.mjs --into-corpus), carried into Postgres so /readings can report them. */
+function sourceReadingsMeta(sqlite: DatabaseSync): [string, string][] {
+  const has = sqlite.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='corpus_meta'").get();
+  if (!has) return [];
+  return (sqlite.prepare("SELECT key, value FROM corpus_meta ORDER BY key").all() as { key: string; value: string }[])
+    .filter((x) => x.key.startsWith("readings_")).map((x) => [x.key, x.value]);
+}
+
 /** The source's own edition, if a signed patch ever wrote one (quran.db creates it lazily). */
 function sourceEdition(sqlite: DatabaseSync): { corpusVersion: string; schemaVersion: string } {
   const has = sqlite.prepare(
@@ -168,6 +178,7 @@ export async function migrateCorpus(opts: MigrateOptions): Promise<MigrateResult
         ["source_bytes", String(sourceBytes)],
         ["migrated_at", new Date().toISOString()],
         ["migrator", "server/src/corpus/load.ts v1"],
+        ...sourceReadingsMeta(sqlite),
       ];
       for (const [k, v] of meta) {
         await r.query(`INSERT INTO ${SCHEMA}.corpus_meta ("key", "value") VALUES ($1, $2)`, [k, v]);

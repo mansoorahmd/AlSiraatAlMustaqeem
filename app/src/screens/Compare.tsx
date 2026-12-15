@@ -14,6 +14,7 @@ import { compareTitle, createCompare, setActiveCompare } from "../compare/ops";
 import type { CompareItemRow, Word } from "../api/types";
 import { VerseText } from "../components/VerseText";
 import { NotesPanel } from "../components/reader/NotesPanel";
+import { HowItWorks } from "../components/ClipPlayer";
 
 const spaced = (r: string) => r.split("").join("\u00A0"); // nbsp: root letters must not wrap (ه د ي)
 const cnum = (k: string) => parseInt(k.split(":")[0] ?? "", 10);
@@ -54,13 +55,13 @@ export function Compare() {
 
   return (
     <div className="sheet compare-screen">
-      <header className="home-head cmp-list-head">
-        <div>
-          <h1>Comparisons</h1>
-          <p className="subtitle">Named boards of āyāt and roots studied side by side.</p>
-        </div>
-        <button className="ink-action" onClick={newComparison}>＋ New</button>
+      <header className="home-head">
+        <h1>Compare<HowItWorks screen="compare" of="Compare" /></h1>
+        <p className="subtitle">Named boards of āyāt and roots studied side by side.</p>
       </header>
+      <div className="screen-top">
+        <button className="ctl primary" onClick={newComparison}><span className="ml-ic" aria-hidden="true">＋</span>New</button>
+      </div>
 
       {sets.loading && <p className="loading">Opening your comparisons…</p>}
 
@@ -85,6 +86,7 @@ export function Compare() {
               <button
                 className="cmp-set-del"
                 title="Delete comparison"
+                aria-label={`Delete the comparison ${s.title || "untitled"}`}
                 onClick={(e) => { e.stopPropagation(); remove(s.id); }}
               >✕</button>
             </div>
@@ -225,7 +227,7 @@ function CompareBoard({
                     <span className="cmp-card-key quran">
                       {it.kind === "ayah" ? `${it.ref} · ${surahName(it.ref)}` : spaced([...r.roots][0] ?? it.ref)}
                     </span>
-                    <button className="cmp-x" title="Remove" onClick={(e) => { e.stopPropagation(); drop(it.id); }}>✕</button>
+                    <button className="cmp-x" title="Remove from this comparison" aria-label={`Remove ${it.ref} from this comparison`} onClick={(e) => { e.stopPropagation(); drop(it.id); }}>✕</button>
                   </div>
 
                   {!isCollapsed && (

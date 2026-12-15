@@ -22,7 +22,7 @@ export function describeAudience(a: Audience | undefined, roles: RoleLevel[] = [
   return `${role}${plan}`;
 }
 
-export function AudiencePicker({ value, onChange, label = "Who can see it once approved" }: {
+export function AudiencePicker({ value, onChange, label = "Who can see it" }: {
   value: Audience; onChange: (a: Audience) => void; label?: string;
 }) {
   const [data, setData] = useState<{ roles: RoleLevel[]; tiers: Tier[] } | null>(null);

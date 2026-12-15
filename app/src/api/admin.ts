@@ -3,13 +3,13 @@
 // except the two public reads (tiers, rules), which the app also uses to explain requirements.
 
 import { REMOTE_URL, RemoteError, RemoteOffline } from "./remote";
+import { authFetch } from "../auth";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${REMOTE_URL}${path}`, {
+    res = await authFetch(`${REMOTE_URL}${path}`, {
       ...init,
-      credentials: "include",
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     });
   } catch {
@@ -25,7 +25,7 @@ const send = (method: string, body?: unknown): RequestInit =>
   ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export interface Tier { name: string; rank: number; label: string }
-export type ResourceKind = "corpus" | "community" | "translation" | "lexicon";
+export type ResourceKind = "feature" | "translation" | "lexicon";
 export interface Rule { kind: ResourceKind; key: string; minPlan: string | null }
 export type Role = string;
 export interface RoleLevel { name: string; rank: number; label: string; fixed: boolean }

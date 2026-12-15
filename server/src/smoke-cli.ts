@@ -1,12 +1,13 @@
 // Functional smoke test against a REAL Postgres, through the real node-postgres driver.
 // The unit tests run on PGlite (WASM Postgres) via a shim, so this closes the gap: server
-// version, gen_random_uuid(), CHECK + FK enforcement, the invite flow, and the Better Auth
-// tables. Writes only to a temporary email/code and cleans up after itself.
+// version, gen_random_uuid(), FK enforcement, and the account rules the SSO sign-in relies on
+// (identity.ts). Writes only temporary, tagged accounts and cleans up after itself.
 //
 //   npm run smoke -w @alsiraat/server
 
 import { pool, pgRunner as r } from "./db.js";
-import { createInvite, validateInvite, finishRedeem, bindLocalId, loadPrincipal } from "./invites.js";
+import { loadPrincipal } from "./accounts.js";
+import { userForSso } from "./identity.js";
 
 let pass = 0;
 const fails: string[] = [];
@@ -43,32 +44,27 @@ try {
   await check("all migrations are applied", async () => {
     const rows = await r.query("SELECT name FROM _migrations ORDER BY name");
     const names = rows.map((x) => x.name as string);
-    for (const need of ["0001_init.sql", "0002_auth.sql"]) {
+    for (const need of ["0001_init.sql", "0020_sso.sql"]) {
       if (!names.includes(need)) throw new Error(`${need} is missing — run: npm run server:migrate`);
     }
     return names.join(", ");
   });
 
-  await check("Better Auth tables exist (0002)", async () => {
-    const rows = await r.query(
-      `SELECT table_name FROM information_schema.tables
-       WHERE table_schema='public' AND table_name IN ('session','account','verification')`,
-    );
-    if (rows.length !== 3) throw new Error(`expected 3, found ${rows.length}`);
-    return "session, account, verification";
-  });
-
   // gen_random_uuid() is a DEFAULT — only exercised by an actual INSERT
   await check("gen_random_uuid() mints the users id", async () => {
-    const [u] = await r.query("INSERT INTO users (email) VALUES ($1) RETURNING id, role", [`probe-${EMAIL}`]);
+    const [u] = await r.query("INSERT INTO users (sso_sub, email) VALUES ($1, $1) RETURNING id, role",
+      [`probe-${EMAIL}`]);
     const { id, role } = u as { id: string; role: string };
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a uuid: ${id}`);
-    if (role !== "reader") throw new Error(`role default should be reader, got ${role}`);
+    if (role !== "student") throw new Error(`role default should be student, got ${role}`);
     return `${id} (role defaults to ${role})`;
   });
 
-  await rejects("role CHECK rejects an invalid role", () =>
-    r.query("INSERT INTO users (email, role) VALUES ($1,'wizard')", [`bad-${EMAIL}`]));
+  await rejects("the role must be a rung on the ladder", () =>
+    r.query("INSERT INTO users (sso_sub, email, role) VALUES ($1, $1, 'wizard')", [`bad-${EMAIL}`]));
+
+  await rejects("an account needs its SSO subject", () =>
+    r.query("INSERT INTO users (email) VALUES ($1)", [`nosub-${EMAIL}`]));
 
   await rejects("FK rejects a dissent on a non-existent claim version", () =>
     r.query(
@@ -76,36 +72,20 @@ try {
        VALUES ($1,'clm_nope',1,gen_random_uuid(),'{}'::jsonb)`, [`dsn-${TAG}`],
     ));
 
-  // the real flow, through node-postgres: issue → redeem → bind → read back
-  let userId = "";
-  await check("invite flow: issue → redeem → role comes from the invite", async () => {
-    const [boss] = await r.query(
-      "INSERT INTO users (email, role) VALUES ($1,'maintainer') RETURNING id", [`boss-${EMAIL}`]);
-    const invite = await createInvite(r, {
-      issuedBy: (boss as { id: string }).id, role: "moderator", expiresInDays: 7,
-    });
-    // the HTTP route has Better Auth create the account (it owns password hashing); here we
-    // insert directly, so this exercises the DB rules and the pg driver rather than auth
-    const inv = await validateInvite(r, invite.code);
-    const [u] = await r.query("INSERT INTO users (email, display_name) VALUES ($1,$2) RETURNING id",
-      [EMAIL, "Smoke"]) as { id: string }[];
-    userId = u!.id;
-    await finishRedeem(r, { code: invite.code, userId, role: inv.role });
-    const role = (await loadPrincipal(r, userId))!.role;
-    if (role !== "moderator") throw new Error(`expected moderator, got ${role}`);
-    return `code ${invite.code.slice(0, 8)}… → ${EMAIL} as ${role}`;
-  });
-
-  await check("local_id binds and reads back", async () => {
-    const local = "11111111-2222-3333-4444-555555555555";
-    await bindLocalId(r, userId, local);
-    const p = await loadPrincipal(r, userId);
-    if (p?.localId !== local) throw new Error(`got ${p?.localId}`);
-    return local;
+  // the sign-in's account rules, through node-postgres: first sight makes one free student, a
+  // second sight finds the same account, and an email change follows the SSO
+  await check("an SSO subject makes one account, found again by its subject", async () => {
+    const sub = `sub-${TAG}`;
+    const first = await userForSso(r, { sub, email: EMAIL, name: "Smoke", preferredUsername: null });
+    const again = await userForSso(r, { sub, email: `moved-${EMAIL}`, name: null, preferredUsername: null });
+    if (again !== first) throw new Error("a second sign-in made a second account");
+    const p = (await loadPrincipal(r, first))!;
+    if (p.role !== "student" || p.plan !== "free") throw new Error(`expected a free student, got ${p.role} on ${p.plan}`);
+    if (p.email !== `moved-${EMAIL}`) throw new Error(`the email wasn't refreshed (${p.email})`);
+    return `${sub} → ${first}`;
   });
 
   await check("cleans up after itself", async () => {
-    await r.query("DELETE FROM invites WHERE issued_by IN (SELECT id FROM users WHERE email LIKE $1)", [`%${TAG}%`]);
     const gone = await r.query("DELETE FROM users WHERE email LIKE $1 RETURNING id", [`%${TAG}%`]);
     return `${gone.length} temporary rows removed`;
   });

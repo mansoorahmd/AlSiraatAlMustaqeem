@@ -68,9 +68,11 @@ export function TrailStrip({ trailId }: { trailId: string }) {
       )
     : -1;
 
+  // where the thread began: the āyah the reader was on, offered as the way back
+  const origin = trail.hops[0]?.verseKey;
   const goTo = (verseKey: string, wordPosition: number | null) => {
     save(withHop(trail, verseKey, wordPosition));
-    dispatch({ type: "jumpToVerse", verseKey, wordPosition });
+    dispatch({ type: "jumpToVerse", verseKey, wordPosition, from: origin });
   };
 
   const step = (dir: 1 | -1) => {
@@ -144,7 +146,7 @@ export function TrailStrip({ trailId }: { trailId: string }) {
           <button className="ctl" onClick={() => step(1)} title="Next occurrence">›</button>
         </span>
 
-        <span className="trail-hops">{trail.hops.length} hops</span>
+        <span className="trail-hops">{trail.hops.length} hop{trail.hops.length === 1 ? "" : "s"}</span>
         <span className="spacer" />
         {!isWordThread && (
           <button className="ctl" onClick={promote} title="Open a case with every visited ayah as evidence">
@@ -190,7 +192,7 @@ export function TrailStrip({ trailId }: { trailId: string }) {
               cy={p.y}
               r={r}
               className={`trail-dot${isCurrent ? " current" : ""}${reps > 1 ? " multi" : ""}`}
-              onClick={() => dispatch({ type: "jumpToVerse", verseKey: p.h.verseKey, wordPosition: p.h.wordPosition })}
+              onClick={() => dispatch({ type: "jumpToVerse", verseKey: p.h.verseKey, wordPosition: p.h.wordPosition, from: origin })}
             >
               <title>{`${p.h.verseKey}${reps > 1 ? ` — ${reps}× in this ayah` : ""}`}</title>
             </circle>

@@ -13,7 +13,6 @@ import {
   validAudience, makeAudienceCheck,
 } from "../src/role-ladder.js";
 import { proposeClaim, establish, setAudience, claimsFor, globalReading, communityReadingsFor } from "../src/claims.js";
-import { pullSince, ZERO_CURSORS } from "../src/pull.js";
 import { clearTierCache } from "../src/plans.js";
 import { pgliteRunner } from "./fixtures/corpus-fixture.js";
 
@@ -34,7 +33,7 @@ beforeEach(async () => {
                 INSERT INTO role_levels (name, rank, label) VALUES ('student', 10, 'Student'), ('scholar', 30, 'Scholar')
                   ON CONFLICT (name) DO NOTHING;`);
   clearRoleCache(r); clearTierCache(r);
-  author = String((await r.query(`INSERT INTO users (email, role) VALUES ('author@x.org', 'scholar') RETURNING id`))[0]!.id);
+  author = String((await r.query(`INSERT INTO users (sso_sub, email, role) VALUES ('author@x.org', 'author@x.org', 'scholar') RETURNING id`))[0]!.id);
 });
 
 const viewer = (role: string, rank: number, plan = "free"): Principal => ({ id: `v-${role}-${plan}`, role, roleRank: rank, plan });
@@ -58,11 +57,14 @@ describe("the role ladder is data", () => {
     await expect(setRoleLevel(r, { name: "Bad Name", rank: 5 })).rejects.toThrow(/lowercase/);
   });
 
-  it("won't remove a fixed rung, or one somebody holds", async () => {
+  it("won't remove a fixed rung (student included), or one somebody holds", async () => {
     await expect(removeRoleLevel(r, "moderator")).rejects.toThrow(/fixed/);
     await expect(removeRoleLevel(r, "scholar")).rejects.toThrow(/held by 1 account/);
-    await removeRoleLevel(r, "student");
-    expect((await listRoles(r)).map((x) => x.name)).not.toContain("student");
+    // student is fixed too: every new account starts on it (migration 0020)
+    await expect(removeRoleLevel(r, "student")).rejects.toThrow(/fixed/);
+    await setRoleLevel(r, { name: "novice", rank: 5, label: "Novice" });
+    await removeRoleLevel(r, "novice");
+    expect((await listRoles(r)).map((x) => x.name)).not.toContain("novice");
   });
 });
 
@@ -105,11 +107,10 @@ describe("the audience of a published result", () => {
       claims: (await claimsFor(r, "root", subject, see)).length,
       global: !!(await globalReading(r, "root", subject, see)),
       chips: (await communityReadingsFor(r, { root: subject }, see)).communityRoot.length,
-      pulled: (await pullSince(r, ZERO_CURSORS, 500, see)).globalForms.length,
     };
   };
-  const nothing = { claims: 0, global: false, chips: 0, pulled: 0 };
-  const everything = { claims: 1, global: true, chips: 1, pulled: 1 };
+  const nothing = { claims: 0, global: false, chips: 0 };
+  const everything = { claims: 1, global: true, chips: 1 };
 
   it("an audience must name real rungs and tiers", async () => {
     await expect(validAudience(r, { minRole: "wizard" })).rejects.toThrow(/unknown role/);

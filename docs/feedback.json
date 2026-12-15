@@ -55,7 +55,7 @@
       "author": "Claude",
       "section": "admin",
       "text": "All done on feature/corpus-postgres. (1) Access: features are role-based (publish = researcher, review = moderator, administer = maintainer); resources are plan-based — the corpus, the community, each translation and each dictionary, each with a rule: a tier, 'signed in', or public. (2) Step 2: one corpus codebase with SQLite and Postgres drivers; the cloud serves ALL of it at /corpus; the full parity sweep compared 77,439 requests — every one identical. (3) The app reads the Qur'an from /corpus, with one banner when it can't (offline / sign in / needs a plan). (4) The MCP reads it as you, with a personal API token from Account → Connect an AI assistant; research stays in your local research.db. (5) Admin tab for maintainers: plan tiers, who can read what, people (role + plan). Heads-up: your account is maintainer · free and the corpus rule is pro, so the app will tell you it needs the pro plan — grant yourself pro in Admin → People, or set the corpus to 'Signed in'. Open: should maintainers bypass resource gates automatically?",
-      "status": "open"
+      "status": "answered"
     },
     {
       "ts": "2026-09-27T04:00:00Z",
@@ -69,7 +69,7 @@
       "author": "Claude",
       "section": "data",
       "text": "Done on feature/research-postgres. (1) Research is in Postgres: each account its own private schema, every request pinned to it from the sign-in alone — nobody else, staff included, can read it. Same code as a research.db file (78 calls proven identical). The app and the MCP read and write it as you; the server enforces the AI boundary on every token write. Settings → Your research: bring this computer's research.db in (a copy; the file stays), download a copy, import a file. (2) Roles are a ladder you edit: reader < student < researcher < scholar < moderator < maintainer; publishing's role is yours to set (researcher by default). (3) Every published result has an audience (min role + min plan), proposed by the author and confirmed or changed by the reviewer; every community read hides what a viewer's role and plan don't reach. Your own research is still in your local research.db until you bring it in.",
-      "status": "open"
+      "status": "done"
     },
     {
       "ts": "2026-09-28T00:00:00Z",
@@ -111,6 +111,146 @@
       "author": "Claude",
       "section": "system",
       "text": "Done: server/ -> corpus-core/ (the corpus code), then remote/ -> server/ (the research server), REMOTE.md -> SERVER.md, npm scripts remote:* -> server:*, the compose service and image -> server / mqrg-server. REMOTE_* env vars unchanged.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T00:00:00Z",
+      "author": "Maintainer",
+      "section": "general",
+      "text": "Remove any unnecessary md files; what I need is a clean context and working environment for Claude. If needed, create a new md file and merge all. Then: fix the atlas.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T00:00:01Z",
+      "author": "Claude",
+      "section": "general",
+      "text": "Done. Docs: CLAUDE.md is now the entry point (architecture, commands, the rules that keep getting broken); DESIGN.md absorbed the community's rules; MCP.md is new; CORPUS.md absorbed the quran.db schema; SERVER.md was corrected against the code. INSTRUCTIONS.md, SHARED_RESEARCH*.md, BACKEND_TS_MIGRATION.md, app/README.md and mobile/MOBILE_ACTION_PLAN.md were merged in or removed, and source comments that cited them were repointed. Atlas: brought from 2026-09-28 up to today — the web app and the MCP hosted on the server's address, open sign-up, the 23 plan features that replaced the single corpus and community rules, tokens that can't publish or review, the in-app Guide, the spelling-variant work. Section 03 is now 'Roles and plans'. Tests at the time: corpus-core 121/121, server 268/268. Still open from 2026-09-26: should maintainers bypass plan gates automatically?",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T01:00:00Z",
+      "author": "Maintainer",
+      "section": "money",
+      "text": "Yes: let staff bypass plan gates. And sweep the dead code the old design left behind.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T01:00:01Z",
+      "author": "Claude",
+      "section": "money",
+      "text": "Done. (1) Moderators and maintainers pass every plan gate, whatever tier their account holds; learner rungs still need the plan. One check, in canRead. The older requirePlan guard, unused since plan features, is removed. (2) Removed: GET /pull with pull.ts and its diagnose CLI, POST /me/local-id and users.local_id, the sync_cursors table (migration 0015), and the root .env.example for the archived Python pipeline. Left alone: research.db in the repo root, which is not empty (7 cases, 56 notes, 58 trails, 250 indications) and is yours to keep or bin. Server tests 253/253.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T12:00:00Z",
+      "author": "Maintainer",
+      "section": "roadmap",
+      "text": "From a lecture on hyperlinks in the Qur'an: build the assistive tools (links per āyah with rarity, rare links, grammar search, saved links, highlighter, defined-at, image groups, speaker tags, evidence counter, coverage map, leads, the same for the MCP). Conclusions stay with the reader. The āyah lens is hidden and hard to use: make it friendly, and make the whole app easy to navigate.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T12:00:01Z",
+      "author": "Claude",
+      "section": "roadmap",
+      "text": "Built, with two Opus agents working in parallel. Links button and panel on every āyah (rarest first; widespread markers counted, not listed), Rare links, Search by grammar, saved links and leads with a highlighter and a defined-at pointer, groups, speaker tags, My links with a coverage map, the evidence count on meanings and verdicts, and six MCP tools. Search is a top-level tab and every screen is named in the Study menu and the palette. Checked: typecheck clean, corpus code 160/160, server 270/270, Postgres identical to quran.db over 3,239 requests, and the new screens looked at in a signed-in browser window. Open: the reviewer of a published reading does not yet see the evidence count; the reader's mark row is still mostly glyphs; nothing is committed or deployed yet.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T19:00:00Z",
+      "author": "Maintainer",
+      "section": "roadmap",
+      "text": "From a lecture on who is a scholar (falsifiability, the Book as a closed text): build the assistive tools it suggests. Characters should be things, with names, titles and pronouns pointing to them as potential or established. The app is a prototype: change the interaction and the reader where it makes things easier. Build all, then we evaluate.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-20T19:00:01Z",
+      "author": "Claude",
+      "section": "roadmap",
+      "text": "Built all eleven: rule checks, Spellings, evidence against, Dialogue, speech openers, characters and mentions, What differs, more grammar filters, the pronoun walk, tensions, the wording check. Migration 0017; ten new MCP tools; the Links panel as four tabs; the Study menu in two columns. Also fixed: a refresh no longer creeps upward, and lens jumps leave a way back. Awaiting the maintainer's evaluation; not committed or deployed.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T09:00:00Z",
+      "author": "Maintainer",
+      "section": "roadmap",
+      "text": "Build the fixes for the gaps of the checking tools and the six tools suggested by the lecture on what an interpreter needs (yt218).",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T15:00:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "Tag it in the reader takes me out of Dialogue with no way back. Either tag there, or give a way back wherever a jump is made, so we always return to where we started.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T16:00:00Z",
+      "author": "Maintainer",
+      "section": "corpus",
+      "text": "ٱمْرَأَتُ ٱلْعَزِيزِ: the word is also written with ة, but it is not listed in Spellings.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T17:00:00Z",
+      "author": "Claude",
+      "section": "roadmap",
+      "text": "Built all of it (migration 0018). Dialogue tags in place; every jump into the reader leaves Back to …, with the screen kept alive behind it. Spellings: ة turned ت by a pronoun is no longer a spelling and indefiniteness no longer splits a feminine noun, so ٱمْرَأَتُ shows its seven places and رَحْمَت its seven; 33 groups that existed only because of a pronoun are gone. Known: the corpus tags جَنَّتُ in 56:89 as a plural, so it is not set beside جَنَّة. Not committed or deployed.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T19:00:00Z",
+      "author": "Maintainer",
+      "section": "corpus",
+      "text": "Spellings: a rule from the ة row lists 4 places while the row says 17. كِتَٰب is listed as two cards. Also sort alphabetically in Arabic.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T20:00:00Z",
+      "author": "Claude",
+      "section": "corpus",
+      "text": "A word is one entry (180 became 173; كِتَٰب 237 and 4). Where a word is written both ة and ت, its pronoun-carrying words are shown apart and counted with neither (ٱمْرَأَت: ت 7, ة 4, with a pronoun 13). A rule from a spelling lists exactly the entry's places, tested for every spelling. Order by most places or by the alphabet.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-21T22:30:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "Attach the clips to the home page or wherever is appropriate for better user training. Go with the built-in player and the proposed placement, and fix the app faults found while making them.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T00:30:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "Thirty clips play in place from the Guide, from How it works on nineteen screens and panels, and from Home's New here? line; drawn by the app, silent, sandboxed. Fixed: per-form meanings now show for words with a prefix or suffix (a word carries its stem as form); the editor marks the one form tapped; the publishing wording in the Propose dialog, the Guide and DESIGN.md says a proposed reading shows to its audience at once; Dialogue's example root; 1 hop.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T00:50:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "The guide should also pop up from the menu, a ? or info mark beside each entry; a button below the heading feels non-standard. Fix any design inconsistencies of this kind.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T01:10:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "A ? ends each Study menu entry and each screen's title and opens that tool's clips in place; the buttons under the headings are gone. Vault, Investigate and Compare take the same centred heading as the other tools, New and Create motif are the filled primary button, the Arabic titles keep the mark on the same side, and the space under a heading is now equal on every screen. Left as they are: page titles that differ from their menu names (The Roots, Comparisons, The Vault, The Case Archive), because the clips show those titles; and Where I stand apart, which follows Home's layout.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T09:20:00Z",
+      "author": "Maintainer",
+      "section": "reader",
+      "text": "Titles differ from their menu names. Change the menu names if that is easier.",
+      "status": "done"
+    },
+    {
+      "ts": "2026-11-22T09:40:00Z",
+      "author": "Claude",
+      "section": "reader",
+      "text": "Renamed the titles instead, since the menu is drawn in fourteen clips and the titles in two: Roots, Compare, Vault, Investigate, Motifs (its Arabic word moved into the subtitle). The Compare and Vault clips were corrected.",
       "status": "done"
     }
   ]

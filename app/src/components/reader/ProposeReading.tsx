@@ -1,7 +1,7 @@
 // Propose a reading to the community — the app-side of the claim spine (Phase 5 was CLI-only).
 //
 // A claim is YOUR reading of one subject (a form or a root). It contends for the global slot;
-// it never overwrites anyone else's. The one rule the form enforces is §12.1: a competing claim
+// it never overwrites anyone else's. The one rule the form enforces (DESIGN.md §6): a competing claim
 // must carry its argument — a case, evidence, or reasoning — so reviewers have something to
 // weigh. A bare meaning can't be submitted.
 //
@@ -64,8 +64,8 @@ export function ProposeReading({
       setDone(true);
     } catch (e) {
       setErr(
-        e instanceof RemoteOffline ? "The research server isn't reachable — you may be offline, or not signed in."
-        : e instanceof RemoteError && e.status === 401 ? "Sign in to the research community first."
+        e instanceof RemoteOffline ? "The research server isn't reachable — you may be offline."
+        : e instanceof RemoteError && e.status === 401 ? "You've been signed out. Sign in again (the bar at the top), then propose it."
         : e instanceof RemoteError && e.status === 403 ? (e.message || "Publishing needs a higher role — ask a maintainer.")
         : (e as Error).message);
     } finally { setBusy(false); }
@@ -97,7 +97,7 @@ export function ProposeReading({
           </div>
         ) : !loading && !me ? (
           <div className="propose-body">
-            <p className="acct-error">Sign in to the research community to propose a reading.</p>
+            <p className="acct-error" role="alert">Your account couldn't be loaded, so a reading can't be proposed now. Try again in a moment.</p>
             <div className="propose-actions"><button className="ctl" onClick={onClose}>Close</button></div>
           </div>
         ) : !loading && me && !canPublish ? (
@@ -158,7 +158,7 @@ export function ProposeReading({
             )}
 
             <AudiencePicker value={audience} onChange={setAudience} />
-            <p className="acct-hint">Nothing is visible to anyone until a reviewer approves it — and they may change who can see it.</p>
+            <p className="acct-hint">Once proposed, it shows to the people you chose here, marked <em>proposed</em>, until reviewers carry it. A reviewer may change who can see it.</p>
 
             {err && <p className="acct-error" role="alert">{err}</p>}
             <div className="propose-actions">

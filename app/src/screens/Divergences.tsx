@@ -55,7 +55,7 @@ export function Divergences() {
       if (e instanceof RemoteOffline) {
         setGate("The research community isn't reachable — you may be offline. Your own work is unaffected.");
       } else if (e instanceof RemoteError && e.status === 401) {
-        setGate("Sign in to the research community to compare your readings with the group's.");
+        setGate("You've been signed out. Sign in again (the bar at the top) to compare your readings with the group's.");
       } else if (e instanceof RemoteError && e.status === 402) {
         setGate("Comparing with the community is part of the research plan. Upgrade to see where you stand apart.");
       } else {

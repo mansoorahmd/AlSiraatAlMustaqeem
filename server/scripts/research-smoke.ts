@@ -11,7 +11,7 @@ const app = createApp();
 const made: string[] = [];
 async function throwaway(tag: string) {
   const email = `research-smoke-${tag}-${randomBytes(3).toString("hex")}@example.test`;
-  const [u] = await pgRunner.query("INSERT INTO users (email, display_name) VALUES ($1, $2) RETURNING id", [email, tag]);
+  const [u] = await pgRunner.query("INSERT INTO users (sso_sub, email, display_name) VALUES ($1, $1, $2) RETURNING id", [email, tag]);
   made.push(String(u!.id));
   const t = await createToken(pgRunner, String(u!.id), "smoke");
   return { id: String(u!.id), auth: { authorization: `Bearer ${t.token}` } };

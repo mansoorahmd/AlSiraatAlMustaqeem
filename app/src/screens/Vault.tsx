@@ -5,6 +5,7 @@ import { archive } from "../persistence/db";
 import { useAsync } from "../hooks/useAsync";
 import { useAppDispatch } from "../state/store";
 import { normalizeCase } from "../cases/ops";
+import { HowItWorks } from "../components/ClipPlayer";
 
 function spaced(root: string): string {
   return root.split("").join("\u00A0"); // nbsp: root letters must not wrap
@@ -25,10 +26,12 @@ export function Vault() {
 
   return (
     <div className="sheet">
-      <h1>The Vault</h1>
-      <p className="subtitle">
-        Meanings you have established — your own lexicon, family by family.
-      </p>
+      <header className="home-head">
+        <h1>Vault<HowItWorks screen="vault" of="Vault" /></h1>
+        <p className="subtitle">
+          Meanings you have established — your own lexicon, family by family.
+        </p>
+      </header>
       <div className="rule">✦</div>
 
       {cases.loading && <p className="loading">Turning the key…</p>}

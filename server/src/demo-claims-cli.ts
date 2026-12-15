@@ -22,7 +22,7 @@ const show = (s: string) => console.log(`   ${s}`);
 
 async function person(email: string, role: string): Promise<string> {
   const rows = await r.query(
-    "INSERT INTO users (email, display_name, role) VALUES ($1,$2,$3) RETURNING id",
+    "INSERT INTO users (sso_sub, email, display_name, role) VALUES ('demo:' || $1, $1, $2, $3) RETURNING id",
     [`${email}-${TAG}@demo.invalid`, email, role]);
   return (rows[0] as { id: string }).id;
 }

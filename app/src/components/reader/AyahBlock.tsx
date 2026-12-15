@@ -2,22 +2,31 @@
 // Optional translation underlay, plus the reader's own research feedback:
 // case marks on forms under investigation, interlinear gloss on established.
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
 import { useAsync } from "../../hooks/useAsync";
 import { useAppDispatch } from "../../state/store";
 import { useAddToCompare } from "../../compare/useAddToCompare";
+import { useFeature } from "../../lib/features";
 import type { Verse, Word } from "../../api/types";
 import type { FormStatusRow } from "../../persistence/db";
 import { VerseText } from "../VerseText";
+import { PlanLock } from "../PlanLock";
 import { NotesPanel } from "./NotesPanel";
 import { EchoPanel } from "./EchoPanel";
+import { LinksPanel, type LinkLight } from "./LinksPanel";
+import { tokenizeVerse } from "./format";
+import type { SavedLink } from "../../persistence/types";
 import type { FocusReason, FocusBase } from "./focus";
 import type { NoteRecord, HighlightRange } from "../../persistence/types";
 
 const ECHO_WASH = "#fde68a"; // amber highlight for repeated phrase spans
 const ROOT_ECHO_WASH = "#fcd34d"; // gold highlight for a root repeated in an āyah
-const VARIANT_WASH = "#ddd6fe"; // violet highlight for rasm-variant words
+const LINK_WASH = "#93c5fd"; // blue: the link pointed at or tapped in the links panel
+// a quiet wash for the spans of the reader's saved links (a CSS token, styles.css)
+const SAVED_LINK_WASH = "var(--link-saved)";
+const NO_LINKS: SavedLink[] = [];
+const noop = () => {};
 
 // Root echo (↻): a root occurring 2+ times in one āyah. `adjacent` flags a tight
 // repeat at neighbouring word positions (cognate accusative مفعول مطلق, emphatic).
@@ -88,10 +97,17 @@ interface Props {
   onNotesChanged?: () => void;
   /** this ayah contains a phrase repeated verbatim elsewhere (V10 echoes) */
   hasEcho?: boolean;
-  /** word positions in this ayah whose spelling varies across the mushaf (✍) */
-  variantPositions?: number[] | null;
+  /** spelling variants (✍): word positions written the unusual way here, and those that are
+   *  spelled other ways elsewhere but the usual way here */
+  variants?: { positions: number[]; common: number[] } | null;
   /** echo-lens: a word-position span to keep lit in this verse after a jump */
   echoHighlightRange?: { start: number; end: number } | null;
+  /** the reader's saved links with an end in this āyah (assistant proposals included) */
+  savedLinks?: SavedLink[] | null;
+  /** called after a saved link changes, so the page reloads them */
+  onLinksChanged?: () => void;
+  /** open this āyah's Links panel (the reader came back to it) */
+  openLinks?: boolean;
   onWordTap: (
     verseKey: string,
     position: number,
@@ -120,16 +136,30 @@ const chapterOf = (verseKey: string) => parseInt(verseKey.split(":")[0] ?? "", 1
 // an ambiguous blob. A hair space keeps the letters apart without joining.
 const spacedRoot = (r: string) => r.split("").join(" ");
 
+const nWords = (n: number) => `${n} word${n > 1 ? "s" : ""}`;
+/** The ✍ mark's tooltip for this ayah. */
+const variantTitle = ({ positions, common }: { positions: number[]; common: number[] }) =>
+  `${nWords(positions.length)} written an unusual way here` +
+  (common.length ? `, ${nWords(common.length)} spelled differently elsewhere` : "") +
+  ". Tap to show the other spellings above each word.";
+
 export const AyahBlock = memo(function AyahBlock({
   verse, translationOn, translationId, myGlossOn, formStatus, indicationRefine, indicationRootText, indicationLemmaText, caseRefs, rareRoots, highlightWord,
   focusRoots, focusLinked, focusPattern, focusTarget, focusReason, focusBase, focusBaseSurah,
-  focusThisSurah, surahName, verseNotes, onNotesChanged, hasEcho, variantPositions, echoHighlightRange, onWordTap,
+  focusThisSurah, surahName, verseNotes, onNotesChanged, hasEcho, variants, echoHighlightRange,
+  savedLinks, onLinksChanged, openLinks, onWordTap,
 }: Props) {
   const text = typeof verse.text === "string" ? verse.text : "";
   const words = verse.words ?? null;
   const dispatch = useAppDispatch();
   const addToCompare = useAddToCompare();
   const [casesOpen, setCasesOpen] = useState(false);
+  const canEchoes = useFeature("echoes");
+  const canCompare = useFeature("compare");
+  const canLens = useFeature("lens");
+  const [linksOpen, setLinksOpen] = useState(false);
+  useEffect(() => { if (openLinks) setLinksOpen(true); }, [openLinks]);
+  const [linkLight, setLinkLight] = useState<LinkLight | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [echoOpen, setEchoOpen] = useState(false);
@@ -146,6 +176,12 @@ export const AyahBlock = memo(function AyahBlock({
   // the echo-lens span we followed here (persists after a jump). Positions come
   // straight from the index (word ordinals), which align with VerseText.
   const echoRanges: HighlightRange[] = [];
+  // the link pointed at in the links panel goes first: the first matching range paints a word
+  if (linksOpen && linkLight) {
+    for (const p of linkLight.positions) {
+      echoRanges.push({ start: p, end: p + linkLight.length - 1, color: LINK_WASH });
+    }
+  }
   if (echoOpen) {
     for (const e of echoData.data ?? []) {
       echoRanges.push({ start: e.start, end: e.start + e.length - 1, color: ECHO_WASH });
@@ -162,10 +198,33 @@ export const AyahBlock = memo(function AyahBlock({
       }
     }
   }
-  // rasm variants: light every word written more than one way in the mushaf
-  if (variantOpen && variantPositions) {
-    for (const p of variantPositions) echoRanges.push({ start: p, end: p, color: VARIANT_WASH });
+  // the reader's saved links stay marked while reading, both ends; last, so any wash above wins.
+  // An assistant's proposal is not the reader's own, so it is neither marked nor counted.
+  const links = savedLinks ?? NO_LINKS;
+  let ownLinks = 0;
+  for (const l of links) {
+    if (l.source === "ai") continue;
+    ownLinks++;
+    for (const end of [l.a, l.b]) {
+      if (end && end.verseKey === verse.verse_key) {
+        echoRanges.push({ start: end.word, end: end.word + end.words - 1, color: SAVED_LINK_WASH });
+      }
+    }
   }
+  // rasm variants: while ✍ is open, every word written more than one way in the mushaf shows
+  // its OTHER spellings above it, strongly for the word written the unusual way here
+  const variantWords = useAsync(async () => {
+    if (!variantOpen || !variants) return new Map<number, { text: string; strong: boolean }>();
+    const unusual = new Set(variants.positions);
+    const all = [...variants.positions, ...variants.common];
+    const lists = await Promise.all(all.map((p) => api.spelling(verse.verse_key, p)));
+    const m = new Map<number, { text: string; strong: boolean }>();
+    all.forEach((p, i) => {
+      const others = lists[i]!.filter((v) => !v.here);
+      if (others.length) m.set(p, { text: others.map((v) => `${v.surface} ×${v.count}`).join("  "), strong: unusual.has(p) });
+    });
+    return m;
+  }, [variantOpen, variants, verse.verse_key]);
 
   const noteCount = verseNotes?.length ?? 0;
   const notedWords = new Set(
@@ -203,6 +262,7 @@ export const AyahBlock = memo(function AyahBlock({
             return null;
           }}
           hasNoteFor={(position) => notedWords.has(position)}
+          aboveFor={variantOpen ? (position) => variantWords.data?.get(position) ?? null : undefined}
           onWordTap={(position, token, rect) => {
             onWordTap(verse.verse_key, position, token, wordByPos.get(position) ?? null, rect);
           }}
@@ -215,11 +275,11 @@ export const AyahBlock = memo(function AyahBlock({
               const rootText = indicationRootText?.get(w.root);
               if (rootText !== undefined) {
                 // 1) this form's refinement of the root's primary indication. Refinements are
-                // keyed by SURFACE FORM (the word as written) so a plural differs from its
-                // singular; we try the surface key first, then the lemma key so refinements
-                // written before the switch still match. Each is also tried NFC-normalised,
-                // since Arabic can arrive composed or decomposed from different endpoints.
-                for (const key of [w.arabic, w.lemma]) {
+                // keyed by the FORM (the stem as written: سْمِ, not the whole word بِسْمِ and not
+                // the lemma ٱسْم), so a plural differs from its singular. The stem is tried
+                // first; the whole word and the lemma after it. Each is also tried
+                // NFC-normalised, since Arabic can arrive composed or decomposed.
+                for (const key of [w.form, w.arabic, w.lemma]) {
                   if (!key) continue;
                   const r =
                     indicationRefine?.get(`${w.root} ${key}`) ??
@@ -250,10 +310,13 @@ export const AyahBlock = memo(function AyahBlock({
             return null;
           }}
         />
+        {/* the number and its marks travel together: they never split across two lines */}
+        <span className="ayah-marks">
         {focusTarget && (
           <button
             className={`focus-mark${whyOpen ? " active" : ""}`}
-            title="Why is this ayah in the focus?"
+            title="Why is this āyah related to the lens?"
+            aria-label="Why is this āyah related to the lens?"
             onClick={() => setWhyOpen((o) => !o)}
           >⊙</button>
         )}
@@ -264,6 +327,19 @@ export const AyahBlock = memo(function AyahBlock({
         >
           ﴿{chapterOf(verse.verse_key)}:{verse.verse_number}﴾
         </span>
+        <button
+          className={`links-mark${linksOpen ? " active" : ""}`}
+          title={`Links: what this āyah shares with the rest of the Book, rarest first${
+            ownLinks ? `. You saved ${ownLinks} link${ownLinks > 1 ? "s" : ""} here.` : ""}`}
+          aria-label={`Links for āyah ${verse.verse_key}${ownLinks ? `, ${ownLinks} saved` : ""}`}
+          aria-expanded={linksOpen}
+          onClick={() => setLinksOpen((o) => !o)}
+        >
+          <span className="links-mark-ic" aria-hidden>⇄</span>
+          <span>Links</span>
+          {ownLinks > 0 && <span className="links-mark-count">{ownLinks}</span>}
+          {!canLens && <PlanLock feature="lens" />}
+        </button>
         {caseRefs && caseRefs.length > 0 && (
           <button
             className={`evidence-mark${casesOpen ? " active" : ""}${
@@ -294,14 +370,14 @@ export const AyahBlock = memo(function AyahBlock({
             onClick={() => setEchoOpen((o) => !o)}
           >≡</button>
         )}
-        {variantPositions && variantPositions.length > 0 && (
+        {variants && variants.positions.length > 0 && (
           <button
             className={`variant-mark${variantOpen ? " active" : ""}`}
-            title={`${variantPositions.length} word${variantPositions.length > 1 ? "s are" : " is"} written more than one way in the mushaf. Tap to highlight; tap the word for details.`}
+            title={variantTitle(variants)}
             onClick={() => setVariantOpen((o) => !o)}
           >✍</button>
         )}
-        {echo.has && (
+        {echo.has && canEchoes && (
           <button
             className={`rootecho-mark${echo.adjacent ? " adjacent" : ""}${rootEchoOpen ? " active" : ""}`}
             title={
@@ -312,14 +388,28 @@ export const AyahBlock = memo(function AyahBlock({
             onClick={() => setRootEchoOpen((o) => !o)}
           >↻</button>
         )}
-        <button
-          className="cmp-pin"
-          title="Add this ayah to your active comparison"
-          onClick={() => addToCompare("ayah", verse.verse_key)}
-        >⇋</button>
+        {canCompare && (
+          <button
+            className="cmp-pin"
+            title="Add this ayah to your active comparison"
+            onClick={() => addToCompare("ayah", verse.verse_key)}
+          >⇋</button>
+        )}
+        </span>
       </p>
 
-      {echoOpen && <EchoPanel echoes={echoData.data ?? []} loading={echoData.loading} />}
+      {linksOpen && (
+        <LinksPanel
+          verseKey={verse.verse_key}
+          words={words}
+          textWords={tokenizeVerse(text).filter((t) => t.position !== null).length}
+          saved={links}
+          canLens={canLens}
+          onLight={setLinkLight}
+          onSavedChanged={onLinksChanged ?? noop}
+        />
+      )}
+      {echoOpen && <EchoPanel echoes={echoData.data ?? []} loading={echoData.loading} from={verse.verse_key} />}
 
       {notesOpen && (
         <div className="ayah-notes">
@@ -332,7 +422,7 @@ export const AyahBlock = memo(function AyahBlock({
       )}
       {whyOpen && focusReason && (
         <div className="focus-why">
-          <span className="fw-label">in focus because</span>
+          <span className="fw-label">related to the lens because</span>
           {focusBase && (
             <span className="fw-part fw-base">
               compared with{" "}

@@ -40,15 +40,11 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://mqrg:${POSTGRES_PASSWORD}@db:5432/researchgate
       REMOTE_BASE_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
-      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in deploy/.env}
-      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
-      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-smtp}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_SECURE: ${SMTP_SECURE:-}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
+      # sign-in: the MQ SSO whose access tokens the server accepts (SERVER.md, "Signing in")
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.mqadmin.site/realms/mq}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-mq-research-gate}
+      SSO_RECHECK_DAYS: ${SSO_RECHECK_DAYS:-7}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     volumes:
       # put quran.db here (deploy/corpus/quran.db) for `docker compose run --rm server corpus-migrate`
       - ./corpus:/corpus:ro
@@ -60,6 +56,8 @@ services:
       dockerfile: deploy/web.Dockerfile
       args:
         DOMAIN: ${DOMAIN}
+        OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.mqadmin.site/realms/mq}
+        OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-mq-research-gate}
     image: mqrg-web
     restart: unless-stopped
     depends_on: [server]

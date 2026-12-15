@@ -1,17 +1,17 @@
 {
-  "$doc": "MQ Research Gate — architecture & monetization atlas. Machine-readable source of truth for AI chats. Human view: docs/atlas.html. Feedback log: docs/feedback.json.",
-  "updated": "2026-09-28",
-  "branch": "feature/research-postgres (on main)",
+  "$doc": "MQ Research Gate — architecture & monetization atlas. A structured map for AI chats: components, databases, the access model, endpoints, phase status, the decision log, a file map, a glossary. Human view: docs/atlas.html (kept in step with this file). Feedback log: docs/feedback.json. Entry point for working on the code: CLAUDE.md.",
+  "updated": "2026-12-02",
+  "branch": "main",
   "app": {
     "name": "MQ Research Gate",
     "repoName": "AlSiraatAlMustaqeem",
     "arabic": "الصراط المستقيم",
     "oneLiner": "A detective's study for the Qur'an: meaning is earned from within the text (the organic Qur'anic methodology). Notice a word, open a case on its root family, gather every place the Book uses it, form a hypothesis, then weigh the classical dictionaries.",
-    "stack": "React + Vite + TypeScript SPA (app/), run on the reader's machine (browser, or the desktop window). The research server (server/, Hono + Postgres + Better Auth) is the only server: the Qur'an corpus, every account's private research, accounts and the community. MCP server (mcp/) lets an AI study and propose, as its user. corpus-core/ is the corpus code library that the research server runs. Electron desktop wrapper (electron/).",
-    "run": "Postgres + `npm run dev` (research server :8100 and web app :5174). First time: npm install, npm run server:migrate, npm run corpus:migrate, bootstrap/set-password/set-plan. After pulling a new migration: npm run server:migrate (dev doesn't auto-migrate; Docker does)."
+    "stack": "React + Vite + TypeScript SPA (app/), opened in a browser at the research server's own address, in the desktop window, or from a local dev build. The research server (server/, Hono + Postgres; people sign in through the MQ SSO) is the only server: the Qur'an corpus, every account's private research, accounts and the community, and the hosted MCP. MCP server (mcp/) lets an AI study and propose, as its user. corpus-core/ is the corpus code library that the research server runs. Electron desktop wrapper (electron/; it opens but cannot sign in until the SSO supports desktop clients). mobile/ is a separate offline Android app that does not talk to the server.",
+    "run": "Postgres + `npm run dev` (research server :8100; web app at http://127.0.0.1:8000/research-gate/ — the SSO's redirect addresses are exact, so not localhost and not another port). First time: npm install, npm run server:migrate, npm run corpus:migrate, sign in once at the app, then npm run bootstrap -w @alsiraat/server -- <email> to make that account the first maintainer. After pulling a new migration: npm run server:migrate (dev doesn't auto-migrate; Docker does)."
   },
   "principle": {
-    "core": "Features are ROLE-based (what you may do); resources are PLAN-based (what you may read). Your research is private to your account; only what you publish is shared, only once approved, and only with the audience it names.",
+    "core": "Roles say what you may DO; plans say what you may USE and READ. Your research is private to your account; only what you publish is shared, only once approved, and only with the audience it names.",
     "constraint": "You can only enforceably charge for what the server holds.",
     "consequence": "Everything lives on the research server: the corpus, every account's research (one schema, row-level security), the community. The app and the MCP read and write it as the signed-in user."
   },
@@ -19,8 +19,8 @@
     {
       "id": "app",
       "name": "App",
-      "runtime": "React 18 + Vite SPA (on the reader's machine)",
-      "role": "Reads the corpus (${REMOTE_URL}/corpus) and reads/writes the reader's research (${REMOTE_URL}/research) with the session cookie; the community likewise. Nothing of the research is kept on the machine. Maintainers get an Admin tab.",
+      "runtime": "React 18 + Vite SPA — in a browser at https://<domain>/ (Caddy serves the build), in the desktop window, or a local build",
+      "role": "Reads the corpus (${REMOTE_URL}/corpus) and reads/writes the reader's research (${REMOTE_URL}/research) with the SSO access token as a bearer (no cookies); the community likewise. Nothing of the research is kept on the machine. Shows a lock or a read-only note for a plan feature the account can't use. A Guide screen walks through the app from the live account and plan. Maintainers get an Admin tab.",
       "path": "app/"
     },
     {
@@ -33,15 +33,15 @@
     {
       "id": "mcp",
       "name": "MCP",
-      "runtime": "stdio MCP server",
-      "role": "An AI studies the corpus and proposes into the reader's research, AS the reader (REMOTE_TOKEN). The server enforces the AI boundary on every token write. MQ_CORPUS=local reads quran.db instead; research is always the account's.",
+      "runtime": "one MCP server (mcp/src/server.ts) over two transports: stdio (mcp/src/index.ts) and streamable HTTP hosted on the research server at /mcp (server/src/mcp-http.ts)",
+      "role": "An AI studies the corpus and proposes into the reader's research, AS the reader (a personal API token). The server enforces the AI boundary on every token write, and a token can't publish, review or administer. Hosted: nothing to install, the client connects with a URL and the token. stdio with MQ_CORPUS=local reads quran.db instead; research is always the account's.",
       "path": "mcp/"
     },
     {
       "id": "server",
       "name": "Research server",
-      "runtime": "Hono + Postgres + Better Auth",
-      "role": "Auth (cookie or API token), the role ladder, plan tiers, resource rules, the corpus (/corpus), every account's research (/research, row-level security), the community with audiences, Admin endpoints. Deployed with Docker + Caddy (DEPLOY.md).",
+      "runtime": "Hono + Postgres + jose (verifies the MQ SSO's tokens)",
+      "role": "Auth (SSO access token or API token, verified on every request), accounts, the role ladder, plan tiers, plan features and per-item rules, the corpus (/corpus), every account's research (/research, row-level security), the community with audiences, Admin endpoints, the hosted MCP (/mcp). Deployed with Docker + Caddy (DEPLOY.md).",
       "path": "server/",
       "port": 8100
     },
@@ -49,14 +49,21 @@
       "id": "electron",
       "name": "Desktop",
       "runtime": "Electron",
-      "role": "The desktop window: serves app/dist from a tiny built-in file server on localhost:51789 (a trusted origin) and opens a window at it. No back end, no data files.",
+      "role": "The desktop window: serves app/dist from a tiny built-in file server on localhost:51789 (a trusted origin) and opens a window at it. No back end, no data files; it cannot sign in until the MQ SSO supports desktop clients, and no installers are built.",
       "path": "electron/"
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile (Android)",
+      "runtime": "Expo / React Native, offline",
+      "role": "A separate reader app: the corpus bundled as on-device SQLite, its own ports of the corpus queries, its own on-device research.db. Not an npm workspace; no account, no server. Last worked on August 2026 (mobile/README.md).",
+      "path": "mobile/"
     }
   ],
   "databases": {
     "corpus (Postgres schema `corpus`)": {
       "kind": "corpus",
-      "access": "read-only, plan-gated (resource 'corpus')",
+      "access": "read-only; each /corpus route belongs to one plan feature (the read-assist tools, free by default)",
       "location": "cloud — the research server's DATABASE_URL",
       "holds": "Qur'an text in four scripts, per-word morphology (root/lemma/form), roots, ~10 classical lexicons, translations, search indexes. Copied from quran.db and verified exact.",
       "load": "npm run corpus:migrate (-- --verify to re-verify only). server/src/corpus/{schema,load,verify}.ts. 294,804 rows, 143.5 MB, 18 s.",
@@ -67,12 +74,12 @@
       "kind": "corpus (local copy)",
       "access": "read-only",
       "location": "local",
-      "holds": "The same corpus in SQLite. Now the SOURCE for corpus:migrate, the local driver (MQ_CORPUS=local, tests, offline MCP) and the parity reference. The app no longer reads it.",
-      "corrections": "Signed, versioned patch files (CORPUS.md)."
+      "holds": "The same corpus in SQLite. The SOURCE for corpus:migrate, the local driver (MQ_CORPUS=local, tests, offline MCP), the parity reference and the mobile app's build input. The app does not read it.",
+      "corrections": "Signed, versioned patch files (CORPUS.md). The patch tool writes SQLite only; re-run corpus:migrate to carry a correction into Postgres."
     },
     "research (Postgres, row-level security)": {
       "kind": "personal research",
-      "access": "private to its account; read-write by that account (and its AI, within the boundary)",
+      "access": "private to its account; read-write by that account (and its AI, within the boundary). Writes need the record's plan feature; a locked feature is read-only.",
       "location": "the research server — schema `research`, shared, every row carrying its user_id",
       "holds": "cases + board layout, form_research + form_revisions, trails, notes, word_indications (+ refinements), user_root_meanings, motifs, comparisons, settings, and the outbox of what was published.",
       "isolation": "Row-level security, enabled and FORCED on every table, one policy: user_id = the request's user (app.user_id), for reads and writes. Requests SET LOCAL ROLE mqrg_research (not a superuser, no BYPASSRLS), set app.user_id via set_config with a bound parameter from the principal, and search_path to research — all LOCAL to the transaction. No user bound = nothing visible, nothing writable. A draft is reachable only by its owner (and their own AI); staff included. Deleting an account cascades to its research.",
@@ -83,48 +90,60 @@
     }
   },
   "accessModel": {
-    "rule": "Features are role-based; resources are plan-based. Everything fails closed.",
+    "rule": "Roles say what you may do; plans say what you may use and read. Publishing needs both. Everything fails closed.",
     "roles": {
       "ladder": "DATA: table role_levels (name, rank, label, fixed). Seeded reader 0 · student 10 · researcher 20 · scholar 30 · moderator 80 · maintainer 100. reader, moderator and maintainer are FIXED (the staff powers hang on them); learner rungs sit between (rank 1–79) and are the maintainer's to add, rename, re-rank or remove.",
-      "meaning": "A person's standing — what they may DO. A principal carries its role's rank (loaded at sign-in), so guards compare ranks; unknown roles rank below everyone.",
-      "features": {
-        "read the community, keep research": "reader (+ the community plan rule)",
-        "publish (submit / propose)": "feature_access 'publish' — researcher by default, the maintainer's choice",
-        "review": "moderator (fixed)",
-        "establish, invite, administer": "maintainer (fixed, session only)"
+      "meaning": "A person's standing — what they may DO. A principal carries its role's rank (loaded with the identity on each request), so guards compare ranks; unknown roles rank below everyone.",
+      "powers": {
+        "publish (submit / propose)": "feature_access 'publish' — researcher by default, the maintainer's choice. Also needs plan feature 'publish' and a signed-in session.",
+        "review": "moderator (fixed, session only)",
+        "establish, administer": "maintainer (fixed, session only)"
       },
-      "file": "server/src/roles.ts (guards, no DB), server/src/role-ladder.ts (ladder, requireFeature, audiences)"
+      "refusal": "401 signed out, 403 role too low. An API token is refused on every staff rung and on publishing: 'an API token can't do this. Sign in to the app instead.'",
+      "file": "server/src/roles.ts (requireRole, requireSession), server/src/role-ladder.ts (ladder, requireFeature, audiences)"
     },
     "plans": {
       "ladder": "DATA: table plan_tiers (name, rank, label). Seeded free (0) < pro (100); a maintainer adds e.g. student 50, scholar 200 in the Admin tab. free is always rank 0.",
-      "meaning": "What you may READ. A higher rank unlocks everything a lower one does; a lapsed plan (users.plan_expires_at past) counts as free.",
+      "meaning": "What you may USE and READ. A higher rank unlocks everything a lower one does; a lapsed plan (users.plan_expires_at past) counts as free.",
       "file": "server/src/plans.ts (meetsPlan, effectiveRank)"
     },
-    "resources": {
-      "table": "resource_access (kind, key, min_plan). min_plan = a tier, 'free' (= any signed-in account), or NULL (= public, no sign-in).",
-      "whole": {
-        "corpus": "key '*' — every /corpus route (default pro)",
-        "community": "key '*' — community readings, claims, dissents, divergences, pull (default pro)"
+    "planFeatures": {
+      "table": "resource_access (kind, key, min_plan). Kinds: 'feature', 'translation', 'lexicon' (migration 0013 replaced the single 'corpus' and 'community' rules). min_plan = a tier, 'free' (= any signed-in account), or NULL (= public, no sign-in). A missing feature rule reads as pro.",
+      "list": "28 features, defined in code (server/src/plan-features.ts) — a new one needs a line there, its routes in the maps, and a migration seeding its rule (a missing rule reads as pro).",
+      "groups": {
+        "read (read-assist tools, default free)": "text, translations, search, roots, meanings, follow-root, follow-word, echoes, similar, spelling, wazn, linkages, lens, compare, readings",
+        "interact (the reader's own study, default pro)": "notes, indications, my-meanings, motifs, links, speakers, rules, characters",
+        "research (research & publication, default pro)": "cases, publish, community, divergences, ai"
+      },
+      "enforcement": {
+        "corpus reads": "Every /corpus route belongs to one feature (featureForCorpus; unmatched → text) and answers 401 / 402 by its rule (requireCorpusFeature). Meanings and translations ride inside other answers, so a locked one is also filtered out of those (corpus/serve.ts).",
+        "the reader's records": "A locked interaction or research feature is READ-ONLY: what they made stays visible, writes are refused (featureForResearch looks only at writes; requireResearchFeature).",
+        "community": "requirePlanFeature('community') on readings, claims, dissents; 'divergences' on POST /divergences; 'publish' on POST /submissions and /claims; 'ai' on minting a token and on the hosted MCP."
       },
       "perItem": {
         "translation": "key = resource id; below its tier the translation is LEFT OUT of results",
-        "lexicon": "key = source (lanes_lexicon, lisan_ul_arab, …); below its tier the entries are left out of a root page"
+        "lexicon": "key = source (lanes_lexicon, lisan_ul_arab, …); below its tier the entries are left out of a root page",
+        "noRule": "An item with no rule of its own needs only what its feature needs."
       },
-      "noRule": "An item with no rule needs only what the corpus needs.",
-      "refusal": "requireResource(kind) → 401 {detail} if a sign-in is needed, 402 {detail, resource, plan} if a higher plan is.",
-      "file": "server/src/resource-access.ts (canRead, wholeMin, requireResource, itemFilter)"
+      "refusal": "401 {detail} if a sign-in is needed, 402 if a higher plan is.",
+      "cache": "Rules are cached 10 s per process: a change applies at once on the instance that made it.",
+      "app": "GET /me returns `features` (what the account may use); the app shows a lock or a read-only note (app/src/lib/features.ts, FeatureGate, PlanLock, PlanLockNotice).",
+      "file": "server/src/plan-features.ts (FEATURES, featureForCorpus, featureForResearch), server/src/resource-access.ts (featureMin, featuresFor, canRead, requirePlanFeature, requireCorpusFeature, requireResearchFeature, itemFilter)"
     },
-    "edit": "In the app: Admin → Roles (the ladder, 'What each role may do'), Plan tiers, Who can read, Translations, Dictionaries, People. Scripted: npm run access / set-plan.",
+    "edit": "In the app: Admin → Roles (the ladder, 'What each role may do'), Plan tiers, What each plan may use, Translations, Dictionaries, People. Scripted: npm run access (show | tier | tier-remove | feature | translation | lexicon) / set-plan.",
     "billing": "Not wired yet. A maintainer grants plans in the Admin tab (or set-plan / POST /plan). That is the single seam a payment provider slots into.",
+    "staff": "Staff (moderator and maintainer) pass every plan gate, whatever tier their account holds, and /me reports every feature as theirs. Learner rungs are not staff and still need the plan. One check, in canRead (server/src/resource-access.ts).",
     "audiences": {
       "rule": "Every published result (claim version, submission) carries an audience: at least a role AND at least a plan (either may be empty). The author proposes it; the reviewer confirms or changes it when approving/establishing. Nothing is visible before approval except to its author and staff.",
-      "enforcement": "Every community read — claims, the group's reading, dissents, readings/chips, divergences and their count, the pull — filters by the viewer's role rank and plan. Authors always see their own; staff (moderator+) see everything, since they review it. The community resource rule (plan) still applies to all of it.",
-      "file": "server/src/role-ladder.ts makeAudienceCheck; claims.ts / pull.ts take a CanSee"
+      "enforcement": "Every community read — claims, the group's reading, dissents, readings/chips, divergences and their count — filters by the viewer's role rank and plan. Authors always see their own; staff (moderator+) see everything, since they review it. The community plan feature still applies to all of it.",
+      "file": "server/src/role-ladder.ts makeAudienceCheck; claims.ts takes a CanSee"
     }
   },
   "auth": {
-    "cookie": "Better Auth session cookie — the app (credentials: 'include').",
-    "apiTokens": "Personal API tokens (mqrg_…, stored as SHA-256; secret shown once) for headless clients — the MCP. Sent as `Authorization: Bearer`. Made in the app: Account → Connect an AI assistant (it prints a ready MCP config). server/src/api-tokens.ts, session.ts. A token acts exactly as its user, so the MCP reads what that user's plan allows."
+    "accounts": "An account is a name and an email, made the first time a person's SSO token reaches the server (server/src/identity.ts maps the token's `sub` to users.sso_sub; server/src/accounts.ts holds the helpers; migration 0020_sso.sql). A new account is a student on the free plan. A maintainer changes roles in Admin → People. The first maintainer signs in once, then is promoted with `bootstrap <email>`. Authorization (roles, plans, audiences) is ours and unchanged.",
+    "signIn": "The MQ SSO: Keycloak at https://auth.mqadmin.site/realms/mq, public client mq-research-gate, Authorization Code + PKCE (S256). Registration, email verification and the authenticator app are all on the SSO; the app never handles a password or a second factor. The whole app is behind sign-in. The app does not link to the SSO's account console (password, authenticator): the SSO's owner asked for it to stay off until that page has the MQ look and joins the MQ portal.",
+    "bearer": "The app (app/src/auth/: manager.ts, boot.ts, fetch.ts, AuthGate.tsx, urls.ts; oidc-client-ts + react-oidc-context) keeps its tokens in sessionStorage only and sends `Authorization: Bearer <access token>` on every call through authFetch. No cookies. The server verifies the token on every request (server/src/oidc.ts, jose: keys by OIDC discovery, issuer, expiry, `azp`, `typ`; an ID token is refused), then session.ts resolves the identity. Settings: OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_ALGORITHMS, CORS_ORIGINS, SSO_RECHECK_DAYS; development only OIDC_DEV_ISSUER + OIDC_DEV_JWKS_FILE (a locally generated signing key for tests and signed-in screenshots, refused in production). Local app address: http://127.0.0.1:8000/research-gate/ (exact: the SSO's redirect addresses). Deployed: https://research-gate.mqadmin.site/, callback at /callback; the public demo https://mqrg.duckdns.org/ (same client, its own redirect URIs). The SSO issues the access token for 15 minutes and the refresh token / session for 7 days: the app renews 2 minutes ahead through its one renew() (keepFresh in fetch.ts, the library's automatic renewal off); only a refusal by the SSO ends the session, a network failure is retried.",
+    "apiTokens": "Personal API tokens (mqrg_…, stored as SHA-256; secret shown once) for headless clients — the MCP. Sent as `Authorization: Bearer`, or in the path for the hosted MCP (/mcp/mqrg_…). A token is accepted only while its owner has signed in through the SSO within SSO_RECHECK_DAYS (default 7; users.sso_seen_at), otherwise 401 `sso_stale`; an unknown or revoked token is 401. Made in the app: Account → Connect an AI assistant (needs plan feature 'ai'). A token reads as its user, plan included, and may only propose: it can't publish, review, establish, administer or manage tokens. server/src/api-tokens.ts, session.ts, roles.ts."
   },
   "corpusCode": {
     "oneCodebase": "corpus-core/src/corpus-db.ts defines CorpusDb {query, one, scalar} (async). Every corpus service (content, roots, linkages, wazn, expressions, echoes, spellings, freetext, similarity, morphology) is written once against it.",
@@ -133,42 +152,45 @@
       "postgres": "pgCorpus(runner) — server/src/corpus/pg-corpus.ts (? → $n)"
     },
     "services": "createCorpusServices(db) in corpus-core/src/corpus-services.ts; warmCorpus builds the memoised indexes (the cloud warms them at startup).",
-    "routes": "corpus-core/src/routes/{content,roots,similarity,echoes,corpus}.ts take (services, entitlements). The research server mounts them at /corpus (server/src/corpus/serve.ts) with the plan filters as entitlements; the tests mount the same builders over quran.db (corpus-core/test/corpus-app.ts).",
+    "routes": "corpus-core/src/routes/{content,roots,similarity,echoes,links,constructions,tools,corpus,readings}.ts take (services, entitlements). The research server mounts them at /corpus (server/src/corpus/serve.ts) with the plan filters as entitlements; the tests mount the same builders over quran.db (corpus-core/test/corpus-app.ts).",
     "portableSql": [
       "GROUP BY every non-aggregated column",
       "a total ORDER BY wherever order is visible",
       "DISTINCT → GROUP BY … ORDER BY MIN(id)",
       "nullable sort keys NULLS FIRST (ASC) / NULLS LAST (DESC)",
       "Postgres int8 counts normalised to numbers"
-    ]
+    ],
+    "spellingVariants": "corpus-core/src/spellings.ts: a word's variant group ignores case (a vowel mark, never a rasm letter); a hamza seat changed only by what is attached is not a variant. /chapters/:id/variants lists the unusual spellings per āyah (`positions`) and the variant words written the usual way there (`common`); /verses/:key/spelling marks with `here` the spelling that occurrence is written in. The reader's ✍ mark shows a word's other spellings above it.",
+    "readings": "corpus-core/src/readings.ts: the variant readings (qirāʾāt), one in-memory index built from reading_variants, reading_variant_readers, reading_transmitters and our word segments; routes in routes/readings.ts (/verses/:key/readings, /verses/:key/readings/as/:transmitter, /readings, /readings/summary); verseAs reads reading_verses (an āyah as each transmitter reads it, printed or reconstructed). Lists and counts; never says what a reading means. Draft until reviewed (corpus_meta readings_status, carried into Postgres by the loader)."
   },
   "clients": {
-    "app": "app/src/api/client.ts: CORPUS = ${REMOTE_URL}/corpus. A refused read announces itself (CORPUS_ACCESS_EVENT) and CorpusAccessBanner says why once, at the top: offline / sign in / needs the X plan — and 'Your access has changed, reload' after a sign-in or plan grant.",
-    "mcp": "mcp/src/corpus-client.ts: CorpusReads with remoteReads (HTTP, default) and localReads (MQ_CORPUS=local). 401 → 'create a token', 402 → 'needs the X plan', unreachable → 'set REMOTE_URL or MQ_CORPUS=local'. corpus-core/test/mcp-remote-corpus.test.ts runs every corpus tool on both paths: byte-identical.",
+    "app": "app/src/api/client.ts: CORPUS = ${REMOTE_URL}/corpus. A refused read announces itself (CORPUS_ACCESS_EVENT) and CorpusAccessBanner says why once, at the top: offline / sign in / needs the X plan — and 'Your access has changed, reload' after a plan grant. Calls go through authFetch (app/src/auth/fetch.ts). A refused tool (one feature locked) gives a short notice or a lock instead of the whole-app banner.",
+    "mcp": "mcp/src/corpus-client.ts: CorpusReads with remoteReads (HTTP, default) and localReads (MQ_CORPUS=local). 401 → 'create a token', 402 → 'needs the X plan', unreachable → 'set REMOTE_URL or MQ_CORPUS=local'. corpus-core/test/mcp-remote-corpus.test.ts runs every corpus tool on both paths: byte-identical. Tools, prompts and the write boundary: MCP.md. Variant readings: get_readings, list_readings, readings_summary, read_ayah_as (read-only; the readings plan feature).",
     "mcpEnv": {
       "REMOTE_URL": "research server (default http://localhost:8100)",
       "REMOTE_TOKEN": "a personal API token",
       "MQ_CORPUS": "'local' = read quran.db instead",
       "QF_QURAN_DB": "quran.db path, for MQ_CORPUS=local"
-    }
+    },
+    "mcpHosted": "https://<domain>/mcp with `Authorization: Bearer mqrg_…` (Claude Code, Cursor), or https://<domain>/mcp/mqrg_… for clients that take only a URL (Claude's custom connectors). Stateless; reaches the corpus and research routes in-process with the caller's token."
   },
   "remoteEndpoints": [
     {
       "method": "GET",
       "path": "/me",
       "role": "reader",
-      "note": "plan, planLabel, planRank, planExpiresAt, planActive (= can read the community)"
+      "note": "plan, planLabel, planRank, planExpiresAt, planActive (= can read the community), features (every plan feature → may this account use it)"
     },
     {
       "method": "GET|POST",
       "path": "/me/tokens",
-      "role": "reader",
-      "note": "list / mint personal API tokens (the secret is in the POST response only)"
+      "role": "reader, session only",
+      "note": "list / mint personal API tokens (the secret is in the POST response only); minting needs plan feature 'ai'"
     },
     {
       "method": "DELETE",
       "path": "/me/tokens/:id",
-      "role": "reader",
+      "role": "reader, session only",
       "note": "revoke one of your own"
     },
     {
@@ -181,7 +203,13 @@
       "method": "PUT|DELETE",
       "path": "/plan-tiers/:name",
       "role": "maintainer",
-      "note": "{rank,label}; won't remove free, or a tier held by accounts or required by resources"
+      "note": "{rank,label}; won't remove free, or a tier held by accounts or required by a rule"
+    },
+    {
+      "method": "GET",
+      "path": "/plan-features",
+      "role": null,
+      "note": "public: the feature groups and every feature with its minPlan"
     },
     {
       "method": "GET",
@@ -193,13 +221,13 @@
       "method": "PUT|DELETE",
       "path": "/resource-access/:kind/:key",
       "role": "maintainer",
-      "note": "{minPlan: tier | 'free' | null}; whole kinds can be changed, not removed"
+      "note": "kind = feature | translation | lexicon; {minPlan: tier | 'free' | null}; DELETE drops a per-item rule"
     },
     {
       "method": "GET",
       "path": "/admin/users",
       "role": "maintainer",
-      "note": "every user with role + plan"
+      "note": "every user with role + plan, and region, age and join date"
     },
     {
       "method": "PUT",
@@ -229,54 +257,50 @@
       "method": "GET|POST",
       "path": "/corpus/*",
       "role": null,
-      "resource": "corpus",
-      "note": "the whole corpus API — (verses, chapters, words, roots, linkages, echoes, similar, spellings, wazn, phrase/expression/free-text search); translations + lexicons filtered by tier"
-    },
-    {
-      "method": "GET",
-      "path": "/community/readings",
-      "role": "reader",
-      "resource": "community"
-    },
-    {
-      "method": "POST",
-      "path": "/divergences",
-      "role": "reader",
-      "resource": "community"
-    },
-    {
-      "method": "GET",
-      "path": "/claims, /claims/:id/dissents, /pull",
-      "role": "reader",
-      "resource": "community"
-    },
-    {
-      "method": "POST",
-      "path": "/submissions, /claims",
-      "role": "feature 'publish'",
-      "note": "the publish rule; body.audience {minRole, minPlan}"
-    },
-    {
-      "method": "POST",
-      "path": "/claims/:id/versions/:v/review",
-      "role": "moderator"
-    },
-    {
-      "method": "POST",
-      "path": "/claims/:id/versions/:v/establish, /invites",
-      "role": "maintainer"
-    },
-    {
-      "method": "POST",
-      "path": "/invites/redeem",
-      "role": null,
-      "note": "the invite code is the credential"
+      "planFeature": "per route (text, search, roots, echoes, …)",
+      "note": "the whole corpus API — verses, chapters, words, roots, linkages, echoes, similar, spellings, wazn, phrase/expression/free-text search; translations + lexicons filtered by tier"
     },
     {
       "method": "GET|PUT|DELETE",
       "path": "/research/*",
       "role": "reader",
-      "note": "the signed-in account's own research (cases, notes, indications, motifs, comparisons, settings, outbox). Token requests get the AI boundary."
+      "planFeature": "per record kind, on writes only (notes, indications, my-meanings, motifs, cases, compare, follow-root/follow-word for trails, publish for the outbox)",
+      "note": "the signed-in account's own research. Token requests get the AI boundary."
+    },
+    {
+      "method": "GET",
+      "path": "/community/readings, /claims, /claims/:id/dissents",
+      "role": "reader",
+      "planFeature": "community"
+    },
+    {
+      "method": "POST",
+      "path": "/divergences",
+      "role": "reader",
+      "planFeature": "divergences"
+    },
+    {
+      "method": "POST",
+      "path": "/submissions, /claims",
+      "role": "the publish role (feature_access), session only",
+      "planFeature": "publish",
+      "note": "body.audience {minRole, minPlan}; /submissions takes the additive kinds (note, question, evidence), /claims a competing reading with its argument"
+    },
+    {
+      "method": "GET",
+      "path": "/submissions, /submissions/:id",
+      "role": "reader",
+      "note": "your outbox; one submission is readable by its author or staff"
+    },
+    {
+      "method": "POST",
+      "path": "/claims/:id/versions/:v/review",
+      "role": "moderator, session only"
+    },
+    {
+      "method": "POST",
+      "path": "/claims/:id/versions/:v/establish",
+      "role": "maintainer, session only"
     },
     {
       "method": "GET",
@@ -295,6 +319,157 @@
       "path": "/feature-access[/:feature]",
       "role": "public / maintainer",
       "note": "publishing's minimum role"
+    },
+    {
+      "method": "POST",
+      "path": "/mcp, /mcp/:token",
+      "role": "a personal API token",
+      "planFeature": "ai",
+      "note": "the hosted MCP (streamable HTTP, stateless)"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "role": null,
+      "note": "health check"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/verses/:key/links",
+      "role": "any (plan feature: lens)",
+      "note": "everything an āyah shares with the rest of the Book, rarest first: phrases, two-word pairs, written words, lemmas, roots, each with the number of āyāt that carry it; widespread markers counted only"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/links/exclusive",
+      "role": "any (plan feature: lens)",
+      "note": "every marker carried by exactly 2–5 āyāt (kind = root | lemma | form | phrase; cross, chapter, limit, offset)"
+    },
+    {
+      "method": "POST",
+      "path": "/corpus/construction-search",
+      "role": "any (plan feature: search)",
+      "note": "search by grammar: 1–4 word slots (written form, lemma, root, part of speech, prefix, verb features), adjacent or within a gap; GET /corpus/construction-presets lists the ready-made ones"
+    },
+    {
+      "method": "GET|PUT|DELETE",
+      "path": "/research/links",
+      "role": "any — your own (plan feature: links)",
+      "note": "saved links between two word spans, with kind, group label and note; one end only = a lead; /labels and /coverage summarise them"
+    },
+    {
+      "method": "GET|PUT|DELETE",
+      "path": "/research/speech",
+      "role": "any — your own (plan feature: speakers)",
+      "note": "who speaks in a span of an āyah and to whom, as the reader tags it; /speakers lists the names in use"
+    },
+    {
+      "method": "POST",
+      "path": "/corpus/occurrences",
+      "role": "any (plan feature: search)",
+      "note": "every place a marker (phrase, pair, written word, lemma, root), one written shape, one spelling of one word as Spellings counts it, or a grammar pattern occurs, complete and in Book order; keys may be a link marker's key or Arabic the reader typed"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/spellings",
+      "role": "any (plan feature: spelling)",
+      "note": "every word the Book writes in more than one way (173 words, and 13 more that differ only by a grammatical ending and are left out unless asked for), each word once, each spelling with its count and places, by kind of difference, by count or by the Arabic alphabet (sort=alpha); where the bare word is written both ة and ت, its pronoun-carrying words are counted with neither; /spellings/:key is one group with every place"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/chapters/:id/speech-openers",
+      "role": "any (plan feature: text)",
+      "note": "the words that introduce speech in a sūrah: every verb of ق و ل and of ن د و, the latter marked sure only where the corpus tags what follows; ?roots= adds the reader's own opener roots; where the speech ends is not guessed"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/verses/:key/pronouns",
+      "role": "any (plan feature: text)",
+      "note": "the pronouns of an āyah: separate, attached, and with verbs=1 the subject inside each verb; each has its number within its word (part), the same with or without verbs=1"
+    },
+    {
+      "method": "POST",
+      "path": "/corpus/wording-check",
+      "role": "any (plan feature: search)",
+      "note": "any Arabic text set against the Book word by word: as written, same letters, found once a prefix is set aside, or not found, with counts"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/diff",
+      "role": "any (plan feature: similar)",
+      "note": "two āyāt word against word: same, marks, spelling, changed, only in one"
+    },
+    {
+      "method": "GET|PUT|DELETE",
+      "path": "/research/rules",
+      "role": "any — your own (plan feature: rules)",
+      "note": "a rule the reader states, what would prove it wrong, and the scope it covers; /:id/marks marks places fits, exception or unsure (a token's marks wait as suggestions)"
+    },
+    {
+      "method": "GET|PUT|DELETE",
+      "path": "/research/characters",
+      "role": "any — your own (plan feature: characters)",
+      "note": "someone the reader names, with the names and titles filed under them"
+    },
+    {
+      "method": "GET|PUT|POST",
+      "path": "/research/mentions",
+      "role": "any — your own (plan feature: characters)",
+      "note": "a place that points to a character (name, title, description or pronoun), potential until the reader establishes it; a place is a word and a part (0 = the word, 1, 2 … = that pronoun of it); a token's are always potential"
+    },
+    {
+      "method": "POST",
+      "path": "/corpus/spread",
+      "role": "any (plan feature: roots)",
+      "note": "where a set of roots occurs: places and āyāt for each of the 114 sūrahs and each of the 604 pages, zeros included, and the roots the Book does not have"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/supplications",
+      "role": "any (plan feature: search)",
+      "note": "every place the Lord is addressed with رَبَّنَا, رَبِّ or ٱللَّهُمَّ, found from the morphology (143 places in 132 āyāt); it lists where the address is written, not whether it is a supplication"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/chapters/:id/frame",
+      "role": "any (plan feature: compare)",
+      "note": "the roots the first n āyāt of a sūrah share with its last n (n 1 to 10, lowered so the ends never overlap), each with its places, how close the match is, and its count in the Book; rarest first"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/verses/:key/readings",
+      "role": "any (plan feature: readings)",
+      "note": "an āyah's variant readings by word (?pos= one word): our word, each reading, its kind, what the lookup found, who reads it; wordCount so the app lights a word only where text and grammar agree"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/readings",
+      "role": "any (plan feature: readings)",
+      "note": "every variant reading in Book order, filtered by kind, effect, transmitter, root, chapter, āyah; pronunciation-only kinds counted in hidden unless pronunciation=1; counts per filter"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/readings/summary",
+      "role": "any (plan feature: readings)",
+      "note": "counts by kind, effect, transmitter and sūrah; the draft status and the sources with the CC BY-SA 4.0 credit"
+    },
+    {
+      "method": "GET",
+      "path": "/corpus/verses/:key/readings/as/:transmitter",
+      "role": "any (plan feature: readings)",
+      "note": "the whole āyah as one transmitter (1–14) reads it: basis printed (the King Fahd Complex text as printed, with his own āyah numbers and where his āyāt end), reconstructed (rebuilt from the at-Taysīr dataset, marked so, with what it leaves out and how far the method falls from print) or hafs (our text); differs numbers the words that differ from Ḥafṣ"
+    },
+    {
+      "method": "GET|PUT|DELETE",
+      "path": "/research/revisions",
+      "role": "any — your own (plan features: cases, my-meanings, indications)",
+      "note": "the earlier texts the reader replaced (a form's meaning, a verdict, a root meaning, an indication); the store keeps them as those are saved; the reader reads them, says why, or removes one"
+    },
+    {
+      "method": "GET|PUT|POST",
+      "path": "/research/speech-skips",
+      "role": "any — your own (plan feature: speakers)",
+      "note": "a speech opener the reader set aside as 'no speech here'"
     }
   ],
   "phases": [
@@ -324,7 +499,7 @@
         "71ffaa6",
         "0a0add0"
       ],
-      "summary": "plan_tiers; resource_access (corpus, community whole; translation, lexicon per item) replaces corpus_policy/translation_access; publishing is role-only."
+      "summary": "plan_tiers; resource_access (corpus, community whole; translation, lexicon per item) replaces corpus_policy/translation_access; publishing is role-only. The whole-corpus and whole-community rules were later split into plan features (phase plan-features)."
     },
     {
       "id": "corpus-2",
@@ -350,20 +525,20 @@
       "title": "The MCP reads the corpus from /corpus, as its user",
       "status": "done",
       "commit": "e6dcbb8",
-      "summary": "Research stays local. Account → Connect an AI assistant mints the token."
+      "summary": "Account → Connect an AI assistant mints the token. (Research was still local at this point; it moved to the account in phase research-cloud.)"
     },
     {
       "id": "admin",
       "title": "Admin tab in the app",
       "status": "done",
       "commit": "912bc88",
-      "summary": "Plan tiers, who can read (corpus, community, each translation and dictionary), people (role + plan). Maintainers only."
+      "summary": "Plan tiers, access rules, each translation and dictionary, people (role + plan). Maintainers only."
     },
     {
       "id": "deploy",
-      "title": "Deployable: Docker on a VPS, HTTPS, SMTP password reset",
+      "title": "Deployable: Docker on a VPS, HTTPS, sign-in through the MQ SSO",
       "status": "done",
-      "summary": "Verified locally end to end: image build, config refusal, migrations, corpus load in the container, HTTPS via Caddy, cross-site cookie, reset flow, backup."
+      "summary": "Image build, config refusal, migrations on start, corpus load in the container, HTTPS via Caddy, backup. deploy/update.sh pulls, backs up, rebuilds and waits for health."
     },
     {
       "id": "research-cloud",
@@ -376,6 +551,115 @@
       "title": "Roles as data; audiences on published results",
       "status": "done",
       "summary": "role_levels ladder (student, scholar, …), publishing's role configurable, every published result shown only to its audience (role + plan), proposed by the author and confirmed by the reviewer."
+    },
+    {
+      "id": "one-server",
+      "title": "One server; folders named for what they are",
+      "status": "done",
+      "commits": [
+        "3c4373c",
+        "7ddbaaf",
+        "7ba3dc2"
+      ],
+      "summary": "The local server removed; server/ → corpus-core/, remote/ → server/."
+    },
+    {
+      "id": "hosted",
+      "title": "The web app and the MCP hosted on the server's address",
+      "status": "done",
+      "commits": [
+        "d95c55c",
+        "b53c320",
+        "e03bb75"
+      ],
+      "summary": "Caddy carries the built app (deploy/web.Dockerfile) and serves it at https://<domain>/, proxying every other path to the server; the server always trusts its own public origin. The MCP runs at /mcp over streamable HTTP with the token as a Bearer header or in the path. The site and the MCP carry the project logo."
+    },
+    {
+      "id": "sso",
+      "title": "Sign-in through the MQ SSO",
+      "status": "done",
+      "summary": "Keycloak at auth.mqadmin.site (Authorization Code + PKCE); the app sends the access token as a bearer, the server verifies it on every request and maps `sub` to an account (migration 0020). No passwords, sign-up, invites, mailer or cookie of our own. A new account is a student on the free plan."
+    },
+    {
+      "id": "plan-features",
+      "title": "Plan features: per feature, what each plan may use",
+      "status": "done",
+      "commit": "e90d6e5",
+      "summary": "The single corpus switch became 23 features in three groups (migration 0013), each with its own rule. /corpus routes answer by their feature; a locked interaction or research feature is read-only. /me reports what the account may use and the app shows locks. The hosted MCP checks the 'ai' feature."
+    },
+    {
+      "id": "tokens-suggest-only",
+      "title": "Tokens can't publish or review",
+      "status": "done",
+      "commit": "a965f35",
+      "summary": "requireRole refuses a token on every staff rung; both publishing routes require a signed-in session. Personal API tokens are also refused once their owner has not signed in through the SSO within SSO_RECHECK_DAYS."
+    },
+    {
+      "id": "guide",
+      "title": "Guide: an in-app walkthrough",
+      "status": "done",
+      "commit": "511fc94",
+      "summary": "app/src/screens/Guide.tsx (? in the top bar, a card on Home, ⌘K → Guide): short chapters that read the live account and plan features, so its locks match the Admin settings."
+    },
+    {
+      "id": "reader-polish",
+      "title": "Reader and spelling-variant fixes",
+      "status": "done",
+      "commits": [
+        "57f07ba",
+        "4bea478",
+        "f14511b",
+        "d80d529"
+      ],
+      "summary": "Spelling variants group a word across its cases and show a word's other spellings above it; an attached hamza is not a variant. A jumped-to āyah stays on screen while the page settles; a recent trail on Home resumes at its latest hop."
+    },
+    {
+      "id": "docs",
+      "title": "Docs consolidated",
+      "status": "done",
+      "summary": "2026-11-20: CLAUDE.md is the entry point; DESIGN.md (with the community rules), SERVER.md, CORPUS.md, MCP.md, DEPLOY.md, DESKTOP.md are the references. INSTRUCTIONS.md, SHARED_RESEARCH*.md, BACKEND_TS_MIGRATION.md, app/README.md and mobile/MOBILE_ACTION_PLAN.md were merged in or removed."
+    },
+    {
+      "id": "leftovers",
+      "title": "Leftovers of the offline-first design removed",
+      "status": "done",
+      "summary": "2026-11-20: GET /pull, pull.ts and its diagnose CLI, POST /me/local-id and users.local_id, and the sync_cursors table (migration 0015) — nothing called them. The root .env.example for the archived Python pipeline went too."
+    },
+    {
+      "id": "staff-plan-gates",
+      "title": "Staff pass every plan gate",
+      "status": "done",
+      "summary": "2026-11-20: canRead lets a moderator or maintainer through whatever their tier. The older requirePlan guard, unused since plan features, is removed, so there is one plan check."
+    },
+    {
+      "id": "links-tools",
+      "title": "Reading the Book through its own links",
+      "status": "done",
+      "summary": "2026-11-20: a labelled Links button on every āyah opens what it shares with the rest of the Book, rarest first (corpus-core/src/links.ts), and starts the āyah lens; Rare links lists every marker that exactly 2–5 āyāt share; Search by grammar finds āyāt built the same way (corpus-core/src/constructions.ts). The reader saves links, leads and speaker tags (migration 0016) and sees them in My links with a coverage map of the 114 sūrahs. Each meaning and verdict in a case shows how many separate āyāt it rests on. The MCP gained find_links, list_rare_links, find_construction, my_links, propose_link, propose_speaker. Search is a top-level tab; the Study menu and the palette name every screen."
+    },
+    {
+      "id": "checking-tools",
+      "title": "Checking a reading against the whole Book",
+      "status": "done",
+      "summary": "2026-11-20: eleven tools that list every place and record what the reader decides. Rule checks (a rule, what would prove it wrong, every place it covers marked fits, exception or unsure). Characters (names, titles and pronouns filed at places, potential until established). The āyah's Links panel became four tabs: Links, Speakers, Characters, Pronouns. Dialogue shows a sūrah as a script and lists speech openers not yet tagged; a speaker tag also records who else hears and whether the text states the speaker. A link can be a tension, open until settled. A case card counts for or against the reading, and a case says what would prove it wrong. From the corpus: every occurrence of a marker, shape or pattern; Spellings (229 words written more than one way); two āyāt word against word; a wording check for any Arabic text; grammar search by participle, verbal noun, verb form, attached pronoun, noun number and gender. Migration 0017. The MCP gained list_occurrences, list_spellings, find_speech_openers, find_pronouns, check_wording, compare_ayat, my_rule_checks, suggest_rule_marks, my_characters, propose_mentions. The Study menu is two columns: In the Book, Your study. A refresh keeps the reading place (#/read/19:47)."
+    },
+    {
+      "id": "rests-on",
+      "title": "What a reading rests on, and the gaps of the checking tools",
+      "status": "done",
+      "summary": "2026-11-21: six tools from a lecture on what an interpreter needs, and the gaps left by the checking tools. A reference slip says what kind of work it cites, and a case shows one line counting its āyāt, the reader's observations and each kind of cited work. The root page shows the Book's use first, then the reader's meaning, then the dictionaries with author and date. Earlier versions: a replaced verdict, established meaning, root meaning or indication is kept with its date and the reader's reason (migration 0018, which also gives a mention a part and adds set-aside openers). Motif spread by sūrah and page; Supplications; Opening and close of a sūrah. Fixes: Check as a rule from Spellings, a root's page, a word's menu and grammar search; a character and a rule have an address; rare-link phrases list the same places as a rule (464 of 6,151 differed, now none); every verb of ن د و is a speech opener, a call where the text shows no speech, with No speech here and the reader's own opener roots; the two pronouns of one word are two places; spelling kinds are named and grammar endings kept apart; ة turned ت by an attached pronoun is no longer a spelling, so ٱمْرَأَتُ shows its seven places. Dialogue tags an opener in place. A jump into the reader from a Study screen, Search or a case leaves Back to …, and the screen left stays alive behind the reader. The top bar is two rows on a narrow screen. The MCP gained root_spread, find_supplications and surah_frame."
+    },
+    {
+      "id": "clips",
+      "title": "How it works: a clip for every feature",
+      "status": "done",
+      "summary": "2026-11-22: thirty silent clips of the real screens in use, played in place from the Guide, from the help mark ? beside each screen's title and each Study menu entry, and from Home. (The mark replaced a labelled button under each heading on the day it shipped: the maintainer found that placement non-standard.) The tool screens now share one heading: Vault, Investigate and Compare are centred like the rest, their New and Create actions are the filled primary button at the left, and the space under a heading is the same on every screen. Found while making them and fixed: a per-form meaning never showed in the reader or the word menu for a word with a prefix or suffix, because the reader looked it up by the whole word (بِسْمِ) while the editor saves it by the stem (سْمِ), which is more than half the words of the Book; a word now carries its stem as `form`. The indication editor marked every form of a lemma as tapped; it marks the one tapped. The Propose dialog and the Guide said nothing is visible until a reviewer approves, while a proposed reading shows to its audience at once, marked proposed; the wording now says what happens (DESIGN.md too). The Guide said ↑ sends a reading; a reading goes by ◈ Propose to community, and ↑ asks an open question. Dialogue's example root is ظنن, as the corpus has it. A trail of one hop reads 1 hop. The audience picker in the Propose dialog reads Who can see it."
+    },
+    {
+      "id": "readings",
+      "title": "The variant readings",
+      "status": "done (draft)",
+      "summary": "2026-11-29: where the seven readers' fourteen transmitters read a word otherwise than Ḥafṣ, from at-Taysīr compared with the King Fahd Complex texts, built by corpus-core/scripts/qiraat-build.mjs into three quran.db tables (reading_transmitters, reading_variants, reading_variant_readers) and loaded into Postgres with the readings_* corpus_meta keys. Served at /corpus/verses/:key/readings, /corpus/readings and /corpus/readings/summary behind the new read-assist feature readings (migration 0019, free; 28 features). Study → Readings (In the Book) lists and counts them: chips for kind, what the lookup found and who reads it, a root and a sūrah filter, pronunciation-only readings hidden until shown; a place opens the reader with the āyah's Readings tab and leaves Back to Readings. The Links panel is five tabs. A root's page says how many readings touch it. The MCP gained get_readings, list_readings and readings_summary. Parity covers the new routes. A draft until reviewed. Then a whole āyah in another reading: a fourth table, reading_verses (81,068 rows), holds every āyah as each of the thirteen other transmitters reads it, the King Fahd Complex text as printed for seven (their own āyah numbers and breaks kept) and for the six without a text a reconstruction from their complete at-Taysīr reading, with no rule of usage added from outside the data (the dataset's own disclaimer is shown with it; rebuilt the same way, the seven printed ones match print in 88.8–99.9% of words, against 87.4–99.2% for our Ḥafṣ text unchanged). Served at /corpus/verses/:key/readings/as/:transmitter; the reader's Readings tab has Read this āyah as… (fourteen transmitters in one grid, the differing words lit, the printed texts in the Complex's own fonts, Reconstructed marked); the MCP gained read_ayah_as. Then everything not confirmed is marked: one vocabulary (READING_MARKS in corpus-core/src/readings.ts) for converted Arabic, no Arabic, at-Taysīr only / the Complex's text only, the Complex's text reading otherwise (with his printed word, per transmitter: reading_variant_readers gained taysir, kfgqpc_arabic, compared, listed) or not compared (about 150 differences that are only how a softened hamza is encoded are not called disagreements), an effect matched by spelling and not checked in context, by a rule, not found or reviewed, more than one reading listed (with the others), unpaired printed words, an āyah with no printed word, and the four āyāt where no word is lit; the routes return them as marks and /readings/summary counts each (unconfirmed). The conversion of transliteration to Arabic is checked for plausibility (letters line up again; no shape around an alif or hamza that no printed text has): 206 of 3,411 fail and show as transliteration only, 33 are respelt as our text spells a long vowel before a hamza, and the class behind 37:130's أَالْ (a word-opening hamza with a long ā) is fixed. A reconstruction's note is two lines with more in place. The seven fonts' terms of use are not confirmed. 2026-12-02: quran.com's qirāʾāt data (Quran Foundation API, archived by the kit in quran-db-kit/data/qiraat) became a third witness for the seven. The build sets each reading of ours on a word it lists against its readings (loosely, since its Arabic is typed by hand) and records per transmitter whether it gives him the same reading (reading_variant_readers.qf: agrees 7,408, its Ḥafṣ reading 83, another reading 17, not compared 167); checked gained three-sources (1,125 readings). It adds no reading, its translations, explanations and categories are not used, and the 662 times it gives a transmitter a reading we do not list are a review list in sources/ (reading_qf_only), not shown. The three readers beyond the seven wait on the data's terms of use."
     },
     {
       "id": "next",
@@ -403,7 +687,28 @@
     {
       "id": "features-role-resources-plan",
       "decision": "Every feature is role-based; every resource is plan-based.",
-      "why": "Maintainer's call, 2026-09-26: 'it will be easier.' One question per gate: may you DO this (role), may you READ this (plan)."
+      "why": "Maintainer's call, 2026-09-26: 'it will be easier.' One question per gate: may you DO this (role), may you READ this (plan).",
+      "refinedBy": "plan-features-per-feature (2026-09-29): what a plan unlocks is now a list of plan features, not two whole resources."
+    },
+    {
+      "id": "plan-features-per-feature",
+      "decision": "A plan unlocks FEATURES, one rule each, in three groups (read-assist, interaction, research & publication); a locked interaction or research feature is read-only.",
+      "why": "2026-09-29: decide per feature what each plan may use, instead of one corpus switch. Defaults make every read-assist tool free to any signed-in account and keep the reader's own study and publishing on Pro. Read-only rather than hidden, so what a reader made stays visible when a plan lapses. Features are defined in code, so a new one needs no migration."
+    },
+    {
+      "id": "sso-bearer-sign-in",
+      "decision": "Sign-in is the MQ SSO, with bearer tokens verified on every request, not a cookie session of our own.",
+      "why": "2026-12-01: the SSO is the organisation's single place for accounts and enforces a second factor, so no second sign-in door may exist beside it (no passwords, sign-up, invites or reset of our own). Its spec requires bearer tokens. A cookie of our own would outlive an SSO sign-out or a disabled account; a verified token cannot. Personal API tokens stay for the MCP but are accepted only while their owner has signed in through the SSO within SSO_RECHECK_DAYS. Replaces open sign-up and invites (2026-09-29)."
+    },
+    {
+      "id": "tokens-suggest-only",
+      "decision": "An API token can never publish, review or establish — only a signed-in session can.",
+      "why": "2026-10-12: only the maintainer routes had refused tokens, so an AI assistant could publish and, for a moderator, review. An assistant reads as its user and suggests; a person decides."
+    },
+    {
+      "id": "hosted-web-and-mcp",
+      "decision": "The web app and the MCP are served from the research server's own address.",
+      "why": "2026-09-28: nothing to install. Opening https://<domain>/ is the whole app, behind the SSO sign-in; an AI client connects to /mcp with a URL and a token. The stdio MCP stays for local and offline (MQ_CORPUS=local) use."
     },
     {
       "id": "corpus-to-postgres",
@@ -432,13 +737,19 @@
     },
     {
       "id": "community-not-mirrored",
-      "decision": "Community data is read live from the remote, never mirrored into research.db.",
+      "decision": "Community data is read live from the server, never mirrored to the reader's machine.",
       "why": "Mirroring puts it on the reader's disk, which makes it un-gateable."
+    },
+    {
+      "id": "staff-pass-plan-gates",
+      "decision": "Moderators and maintainers pass every plan gate.",
+      "why": "The maintainer's call, 2026-11-20, answering a question open since 2026-09-26. A moderator on the free plan could not list the claims they are there to review, because reading the community is a plan feature; a maintainer on free saw locks on what they administer. Staff are few and appointed, so nothing is given away. Learner rungs still pay."
     },
     {
       "id": "plan-orthogonal-role",
       "decision": "Plan is a separate axis from role.",
-      "why": "A moderator on free can moderate; a paying reader isn't a researcher. A tier named 'admin' is only what's paid for."
+      "why": "A paying reader isn't a researcher, and a tier named 'admin' is only what's paid for.",
+      "refinedBy": "staff-pass-plan-gates (2026-11-20): the one exception — staff pass plan gates."
     },
     {
       "id": "last-maintainer",
@@ -453,15 +764,123 @@
     {
       "id": "no-local-server",
       "decision": "No local server: the research server is the only server.",
-      "why": "The maintainer's call, 2026-09-28 (keep things tidy): once research moved to the account, the local server (server/ on :8000, /api/v1) served only a health check and the desktop window. Removed its entry, its routes app, run-dev scripts and the Electron server bundle; the desktop app serves app/dist itself and ships no quran.db. npm run dev starts the research server and the web app; npm start previews the build on :8000. The corpus code stays — renamed server/ → corpus-core/ (the research server runs it)."
+      "why": "The maintainer's call, 2026-09-28 (keep things tidy): once research moved to the account, the local server (server/ on :8000, /api/v1) served only a health check and the desktop window. Removed its entry, its routes app, run-dev scripts and the Electron server bundle; the desktop app serves app/dist itself and ships no quran.db. npm run dev starts the research server and the web app; npm start previews the build on :8000 (the app's address for dev and start alike is http://127.0.0.1:8000/research-gate/). The corpus code stays — renamed server/ → corpus-core/ (the research server runs it)."
     },
     {
       "id": "rename-folders",
       "decision": "Folders named for what they are: server/ (was remote/) is the research server; corpus-core/ (was server/) is the corpus code.",
       "why": "The maintainer, 2026-09-28: with the local server gone, remote/ was the only server and server/ was not one. Env vars (REMOTE_URL, REMOTE_TOKEN, VITE_REMOTE_URL, REMOTE_BASE_URL, REMOTE_PORT) keep their names so existing MCP configs and deploy .env files still work."
+    },
+    {
+      "id": "docs-as-context",
+      "decision": "The repo's markdown is a clean, current working context, not a record of how things were built.",
+      "why": "The maintainer, 2026-11-20: design, build-plan and migration docs were describing a system that no longer exists. Finished history belongs in git; a stale doc is merged or deleted rather than marked 'history'."
+    },
+    {
+      "id": "tools-find-reader-decides",
+      "decision": "The link tools only find and count. They never state what a link means or who a character is.",
+      "why": "The maintainer, 2026-11-20, after a lecture on reading the Qur'an through its internal cross-references: conclusions are subjective and are the reader's to argue in a case; the app and the assistant assist. So a link carries a count of the āyāt that share it, widespread markers are counted but not listed, and the evidence count reminds without blocking."
+    },
+    {
+      "id": "links-and-speakers-are-research",
+      "decision": "A saved link, a lead and a speaker tag are the reader's own research records, not corpus data.",
+      "why": "Which two places belong together, and who is speaking, are readings. They live in the account under row-level security (research.links, research.speech), an assistant may only propose them, and they get their own plan features (links, speakers)."
+    },
+    {
+      "id": "lens-reached-from-the-ayah",
+      "decision": "The āyah lens is started from a labelled Links button on every āyah, not only from the reader's menu.",
+      "why": "The maintainer found the lens hidden and hard to use. The panel that lists an āyah's links is where a reader decides to follow it, so the lens starts there with one sentence saying what it does."
+    },
+    {
+      "id": "characters-potential-established",
+      "decision": "Who a name, title or pronoun points to is recorded as a mention of a character the reader created, potential until the reader establishes it.",
+      "why": "The maintainer, 2026-11-20: characters should exist as things, with pronouns and titles pointing to them as potential or established, the words the app already uses for meanings. The app never says who is who; an assistant can only file potential mentions."
+    },
+    {
+      "id": "rules-are-checked-not-proved",
+      "decision": "A rule check lists every place the rule covers and records the reader's mark on each; it never says the rule holds.",
+      "why": "From a lecture on who a scholar is (falsifiability): the Book is a closed text, so every place can be looked at and one exception breaks a rule. The tool makes the counter-example findable and unmissable; the judgment on each place stays the reader's, and an assistant's marks wait as suggestions."
+    },
+    {
+      "id": "corpus-lists-research-decides",
+      "decision": "The corpus answers 'where does this occur'; the research records 'what the reader decided there'. A rule's and a character's scope is a corpus query, not a stored list of places.",
+      "why": "Keeps the corpus read-only and the same for everyone, and keeps a rule or a name honest: the places are always the Book's full list, so nothing unmarked can be forgotten."
+    },
+    {
+      "id": "prototype-ui-may-change",
+      "decision": "While the app is a prototype, the reader and its panels may be reshaped for ease, not only added to.",
+      "why": "The maintainer, 2026-11-20. Applied at once: the Links panel became tabs, and the Study menu two grouped columns."
+    },
+    {
+      "id": "revisions-kept-by-the-server",
+      "decision": "The earlier text of a verdict, an established meaning, a root meaning or an indication is kept by the server when it is replaced, only if it had stood for ten minutes, and at most once per edit.",
+      "why": "The app saves while the reader types, so the client cannot say what an earlier version is; without the ten-minute rule every keystroke would be one. The reader may add why they changed it, or remove an entry. An assistant can read them and change none."
+    },
+    {
+      "id": "sources-are-counted-not-judged",
+      "decision": "A case counts what it rests on (āyāt for and against, the reader's observations, and cited works by kind) and shows the count; it never ranks or warns.",
+      "why": "From a lecture on what an interpreter needs: know what is the Book and what is a later source. The reader sees how much of a reading stands on the Book itself; whether that is enough is theirs to say."
+    },
+    {
+      "id": "script-rules-are-not-spellings",
+      "decision": "A letter that the script changes because something is attached is not a spelling variant: a hamza's seat, and ة written ت before a pronoun. A difference only in a grammatical ending is kept apart from spellings.",
+      "why": "The maintainer, 2026-11-21: ٱمْرَأَتُ ٱلْعَزِيزِ was missing from Spellings. It was hidden because words were compared only in the same state, while pronoun-carrying words (ٱمْرَأَتُهُ) were counted as the ت spelling. Now the ت spelling is the seven places written with nothing attached. Later the same day: where the bare word is written both ways, the pronoun-carrying words are counted with neither spelling (ٱمْرَأَت: ت 7, ة 4, with a pronoun 13), so a spelling's count is the places it was written by choice."
+    },
+    {
+      "id": "always-a-way-back",
+      "decision": "Any jump from a screen into the reader leaves a way back to that screen, at the place that was left; the screen stays alive behind the reader.",
+      "why": "The maintainer, 2026-11-21: Tag it in the reader took them out of Dialogue with no way back. Tagging also became possible in place."
+    },
+    {
+      "id": "a-spelling-row-is-its-rule",
+      "decision": "A word is one entry in Spellings, and a rule started from one of its spellings lists exactly the places that entry counts.",
+      "why": "The maintainer, 2026-11-21: كِتَٰب stood as two cards (with ٱل, without), and a rule from a card listed other places than the card (145 of 390 rows differed: the rule matched any word written with those letters, إِنَّ 2,145 for a row of 1). Inflections of one word that write the stem alike are now joined (180 entries became 173), and the rule's scope names the entry and the spelling."
+    },
+    {
+      "id": "clips-drawn-in-the-app",
+      "decision": "The clips are drawn by the app from the films' own code, silently, in a sandboxed frame; they are not video files.",
+      "why": "The maintainer chose this on 2026-11-22 over exporting thirty MP4s by hand (about 100 MB, hosted apart from the repo, re-exported at every change). The code is about 1.2 MB of text, lives in git, stays sharp at any size, and is remade with one command. The frame may run scripts and nothing else, so thirty files of generated code never share the page that holds the session."
+    },
+    {
+      "id": "clips-play-in-place",
+      "decision": "A clip opens in a dialog over the screen it explains and closes back to it; nothing navigates. Home carries one line for the tour and no more.",
+      "why": "Always a way back: watching must not cost the reader their place. Home is a workbench, so the clips live in the Guide and beside each tool, and Home only points to them until dismissed."
+    },
+    {
+      "id": "a-word-carries-its-form",
+      "decision": "A word the reader gets carries `form` (its stem as written) beside `arabic` (the whole word), and anything keyed by a form is looked up with `form`.",
+      "why": "Per-form meanings are saved by word_occurrences.form_arabic, the stem. The reader looked them up by the whole word and fell back to the lemma, so for 42,448 of 77,915 words the lookup missed and the root's text showed in its place, with no error. CLAUDE.md had said the two texts usually match."
+    },
+    {
+      "id": "help-is-a-mark-beside-the-title",
+      "decision": "Help for a tool is a small ? at the end of its title and at the end of its entry in the Study menu, never a labelled button under the heading.",
+      "why": "The maintainer, 2026-11-22: a How it works button under each heading felt non-standard, and asked for a ? or info mark beside each menu entry. The mark is the same sign as the Guide's in the top bar, costs a heading nothing, and lets a reader see how a tool works before opening it."
+    },
+    {
+      "id": "a-screen-is-titled-as-its-menu-names-it",
+      "decision": "A screen's title is the name its menu entry or tab uses: Roots, Compare, Vault, Investigate, Motifs.",
+      "why": "The titles had been The Roots, Comparisons, The Vault, The Case Archive and بُيوت, so a reader chose one name and landed on another. The maintainer, 2026-11-22, asked for the menu to be renamed if that was easier; it was not, because the menu is drawn in fourteen clips and the titles in two, so the titles were renamed and those two clips corrected."
+    },
+    {
+      "id": "a-hamza-more-or-less-is-a-real-variant",
+      "decision": "A hamza more or less is a real variant (hamza-added, hamza-dropped), never pronunciation. A narrow rule decides only the general softening of a transmission (Warsh, as-Sūsī) and a hamza where two meet; the lookup's own result is kept beside it (lookup_effect in the build) and the app shows what decided each effect (effect_by).",
+      "why": "The method builds meaning from the root: Ḥafṣ's نَبِيّ hides the third root letter that Nāfiʿ's نَبِيء writes, so a hamza is a letter of the word, not a sound. At-Taysīr states the general softening once as a rule, which leaves thousands of KFGQPC-only rows the lookup cannot find; the maintainer approved deciding those by a named rule on condition that the lookup's result stays reviewable and a collision with another root holds the rule back."
+    },
+    {
+      "id": "quran-com-is-a-witness-not-a-source-of-readings",
+      "decision": "Quran.com's qirāʾāt data checks the seven readers' readings we already have; it adds no reading, and its translations, explanations, commentary and A/B categories are not used. Per transmitter of a reading the corpus keeps only a verdict (qf: agrees, as-hafs, otherwise, not-compared); what it gives a transmitter and we do not list stays in the maintainer's review list. The three readers beyond the seven are not shown yet.",
+      "why": "The maintainer, 2026-12-02, chose the check on the seven first. Its data is a selection (it covers about a fifth of the words where we have a non-pronunciation reading) and its Arabic is typed by hand, so it cannot replace at-Taysīr and the printed texts; but it is independent, and on the words it lists it gives the same transmitter the same reading 7,408 times against 100 where it differs. Its explanations say what a reading means and its category B calls a difference 'orthographic, same meaning', which the readings tools never do and which contradicts a hamza being a real variant. No licence is recorded for the data, so its own wording is kept out of what readers see until its terms are confirmed."
     }
   ],
   "fileMap": [
+    {
+      "path": "CLAUDE.md",
+      "purpose": "the entry point: architecture, commands, and the rules that keep getting broken (tokenizeVerse, lemma vs surface, Arabic line height, UI conventions)"
+    },
+    {
+      "path": "DESIGN.md, SERVER.md, CORPUS.md, MCP.md, DEPLOY.md, DESKTOP.md",
+      "purpose": "the references: product design and the community's rules; the server; the corpus; the MCP; deployment; the desktop shell"
+    },
     {
       "path": "corpus-core/src/corpus-db.ts",
       "purpose": "CorpusDb interface + sqliteCorpus + once()"
@@ -475,8 +894,28 @@
       "purpose": "the corpus services, async, portable SQL"
     },
     {
+      "path": "corpus-core/src/readings.ts, routes/readings.ts",
+      "purpose": "the variant readings index and its four routes (an āyah's, an āyah as one transmitter reads it, the list with filters, the counts)"
+    },
+    {
+      "path": "corpus-core/scripts/qiraat-build.mjs, qiraat-lib.mjs",
+      "purpose": "builds the variant readings from at-Taysīr and the KFGQPC texts into a test database, checks them against quran.com's data (step 3b; --no-quran-com leaves it out), and with --into-corpus writes them into quran.db (draft)"
+    },
+    {
+      "path": "app/src/screens/Readings.tsx, app/src/lib/readings.ts",
+      "purpose": "Study → Readings, and the words the screen and the reader's Readings tab use for a reading"
+    },
+    {
+      "path": "app/public/fonts/kfgqpc/",
+      "purpose": "the King Fahd Complex's own fonts (woff2) for its seven printed texts of the other transmissions, used by Read this āyah as…; their terms of use are not yet confirmed"
+    },
+    {
       "path": "corpus-core/src/routes/{content,roots,similarity,echoes,corpus}.ts",
       "purpose": "corpus route builders — /corpus on the research server, and the tests over quran.db"
+    },
+    {
+      "path": "corpus-core/src/corpus/{patch,keys,cli}.ts",
+      "purpose": "the signed patch channel for quran.db"
     },
     {
       "path": "server/src/corpus/pg-corpus.ts",
@@ -495,8 +934,12 @@
       "purpose": "npm run corpus:parity [-- --quick]"
     },
     {
+      "path": "server/src/plan-features.ts",
+      "purpose": "the 27 plan features and their groups; which feature a /corpus route or a research write uses"
+    },
+    {
       "path": "server/src/resource-access.ts",
-      "purpose": "resource rules, canRead, requireResource, itemFilter"
+      "purpose": "the rules (feature, translation, lexicon), featuresFor, the plan guards, itemFilter"
     },
     {
       "path": "server/src/plans.ts",
@@ -504,11 +947,23 @@
     },
     {
       "path": "server/src/roles.ts",
-      "purpose": "role ladder, requireRole"
+      "purpose": "requireRole, requireSession (a token is refused on staff rungs)"
+    },
+    {
+      "path": "server/src/role-ladder.ts",
+      "purpose": "the role ladder, requireFeature (publishing's role), audiences"
+    },
+    {
+      "path": "server/src/oidc.ts, identity.ts, accounts.ts",
+      "purpose": "verifying the SSO's access token (jose); mapping `sub` to an account (users.sso_sub); account helpers"
     },
     {
       "path": "server/src/api-tokens.ts, session.ts",
-      "purpose": "personal API tokens; bearer-or-cookie sessions"
+      "purpose": "personal API tokens (with the SSO recheck); resolving the identity of each bearer request"
+    },
+    {
+      "path": "app/src/auth/",
+      "purpose": "sign-in: manager.ts (oidc-client-ts, sessionStorage), boot.ts, fetch.ts (authFetch adds the bearer), AuthGate.tsx, urls.ts"
     },
     {
       "path": "server/src/admin.ts",
@@ -516,122 +971,447 @@
     },
     {
       "path": "server/src/app.ts",
-      "purpose": "every remote route"
+      "purpose": "every route"
     },
     {
-      "path": "server/src/access-cli.ts",
-      "purpose": "npm run access — the scripted twin of the Admin tab"
+      "path": "server/src/submissions.ts, claims.ts, ids.ts",
+      "purpose": "the community: additive submissions; the claim spine (propose, review, establish, dissent); content-addressed ids. Rules: DESIGN.md §6"
     },
     {
-      "path": "server/migrations/0007_resource_access.sql, 0008_api_tokens.sql",
-      "purpose": "resource_access; api_tokens"
-    },
-    {
-      "path": "app/src/api/client.ts",
-      "purpose": "corpus reads → ${REMOTE_URL}/corpus; access events"
-    },
-    {
-      "path": "app/src/components/CorpusAccessBanner.tsx",
-      "purpose": "why the Qur'an isn't showing, once, at the top"
-    },
-    {
-      "path": "app/src/components/AccountSheet.tsx",
-      "purpose": "account; Connect an AI assistant (tokens)"
-    },
-    {
-      "path": "app/src/screens/Admin.tsx, app/src/api/admin.ts",
-      "purpose": "the Admin tab"
-    },
-    {
-      "path": "mcp/src/corpus-client.ts",
-      "purpose": "CorpusReads: remoteReads / localReads"
-    },
-    {
-      "path": "mcp/src/core.ts",
-      "purpose": "openState: corpus (remote|local) + the account's research; the write guard"
-    },
-    {
-      "path": "corpus-core/test/mcp-remote-corpus.test.ts",
-      "purpose": "every MCP corpus tool, remote vs local: identical"
-    },
-    {
-      "path": "server/test/{access,admin,api-tokens,corpus-parity,corpus-migrate}.test.ts",
-      "purpose": "PGlite tests for the above"
-    },
-    {
-      "path": "server/scripts/{token,admin,access}-smoke.ts, ui-test-account.ts",
-      "purpose": "smoke checks through the real app; a throwaway maintainer for browser checks"
-    },
-    {
-      "path": "INSTRUCTIONS.md, CORPUS.md, SERVER.md",
-      "purpose": "the deeper references"
+      "path": "server/src/mcp-http.ts",
+      "purpose": "the hosted MCP at /mcp"
     },
     {
       "path": "server/src/research/{store,routes,boundary,schema,pg-research,serve}.ts",
       "purpose": "the research queries (ResearchStore), its routes, the AI boundary for token requests, binding a request to its user (role, app.user_id, search_path), the driver, /research with the per-request transaction"
     },
     {
-      "path": "server/src/role-ladder.ts",
-      "purpose": "the role ladder, requireFeature, audiences"
+      "path": "server/src/access-cli.ts, set-plan-cli.ts, bootstrap-cli.ts",
+      "purpose": "npm run access (the scripted twin of the Admin tab), plan grants, the first maintainer (an account that has signed in once)"
     },
     {
-      "path": "server/migrations/0009_roles_audience.sql",
-      "purpose": "role_levels, feature_access, audience columns"
+      "path": "server/migrations/0001–0020",
+      "purpose": "the schema's source of truth: 0001 community tables · 0002 auth · 0003–0004 claim reviews · 0005 plans · 0006–0007 resource rules · 0008 API tokens · 0009 roles + audiences · 0010 research under RLS · 0011 research without files · 0012 sign-up profile · 0013 plan features · 0014 invite role default · 0015–0019 sync leftovers dropped, links, rules, revisions, readings feature · 0020 SSO (users.sso_sub, sso_seen_at; sign-up profile dropped)"
     },
     {
-      "path": "mcp/src/research-client.ts",
-      "purpose": "the MCP's research, over HTTP as the reader"
+      "path": "app/src/api/client.ts",
+      "purpose": "corpus reads → ${REMOTE_URL}/corpus; access events"
+    },
+    {
+      "path": "app/src/api/remote.ts, app/src/api/admin.ts",
+      "purpose": "the account, community and admin calls"
+    },
+    {
+      "path": "app/src/lib/features.ts, app/src/components/{FeatureGate,PlanLock,PlanLockNotice}.tsx",
+      "purpose": "plan features in the app: useFeature, the lock and the read-only note"
+    },
+    {
+      "path": "app/src/components/CorpusAccessBanner.tsx",
+      "purpose": "why the Qur'an isn't showing, once, at the top"
+    },
+    {
+      "path": "app/src/components/AccountSheet.tsx, AccountButton.tsx",
+      "purpose": "the account panel: name, email, role, a link to manage the sign-in at the SSO, sign out, Connect an AI assistant (tokens)"
     },
     {
       "path": "app/src/components/AudiencePicker.tsx",
       "purpose": "who can see it once approved"
     },
     {
-      "path": "server/test/{research-store,research-cloud,audience}.test.ts, corpus-core/test/mcp-remote-research.test.ts",
-      "purpose": "what research does; privacy/RLS/AI boundary; ladder/publish/audiences; the MCP over the account's research"
+      "path": "app/src/screens/Admin.tsx",
+      "purpose": "the Admin tab: Roles, Plan tiers, What each plan may use, Translations, Dictionaries, People"
     },
     {
-      "path": "server/migrations/0010_research_rls.sql",
-      "purpose": "the research schema, row-level security, the mqrg_research role"
+      "path": "app/src/screens/Guide.tsx",
+      "purpose": "the in-app walkthrough, read from the live account and plan features"
     },
     {
-      "path": "server/migrations/0011_research_account_only.sql",
-      "purpose": "research without files: drops the owner table and file-era settings; author_id = the account"
+      "path": "app/src/screens/Divergences.tsx",
+      "purpose": "Where I stand apart"
+    },
+    {
+      "path": "mcp/src/server.ts, index.ts, tools.ts, cases.ts",
+      "purpose": "the MCP server (shared by stdio and hosted), its stdio entry, the tools, the board tools"
+    },
+    {
+      "path": "mcp/src/corpus-client.ts, research-client.ts",
+      "purpose": "CorpusReads: remoteReads / localReads; the MCP's research, over HTTP as the reader"
+    },
+    {
+      "path": "mcp/src/core.ts, method.ts",
+      "purpose": "openState and the write guard; the methodology text"
+    },
+    {
+      "path": "corpus-core/test/mcp-remote-corpus.test.ts, mcp-remote-research.test.ts",
+      "purpose": "every MCP corpus tool, remote vs local: identical; the MCP over the account's research"
+    },
+    {
+      "path": "server/test/*.test.ts",
+      "purpose": "PGlite tests: access, admin, api-tokens, audience, claims, corpus-migrate, corpus-parity, hardening, research-store, research-cloud, sso, cors, submissions, …"
     },
     {
       "path": "electron/main.mjs",
       "purpose": "the desktop window + its built-in static file server for app/dist"
+    },
+    {
+      "path": "deploy/{docker-compose.yml,Caddyfile,web.Dockerfile,entrypoint.sh,update.sh,backup.sh}",
+      "purpose": "the VPS deployment: Postgres + server + Caddy (which carries the built web app); updating; nightly dumps"
+    },
+    {
+      "path": "corpus-core/src/links.ts",
+      "purpose": "the link index: for an āyah, every phrase, pair, written word, lemma and root it shares, with the number of āyāt carrying each; and the markers carried by exactly 2–5 āyāt"
+    },
+    {
+      "path": "corpus-core/src/constructions.ts",
+      "purpose": "search by grammar: word slots matched on form, lemma, root, part of speech, prefix and verb features; the ready-made presets"
+    },
+    {
+      "path": "server/migrations/0016_links_speech.sql",
+      "purpose": "research.links and research.speech under row-level security; seeds the plan features links and speakers"
+    },
+    {
+      "path": "app/src/components/reader/LinksPanel.tsx, LinkForms.tsx",
+      "purpose": "the Links panel under an āyah: saved links and leads, what the āyah shares (rarest first), who speaks here, use as lens"
+    },
+    {
+      "path": "app/src/screens/RareLinks.tsx, MyLinks.tsx, GrammarSearch.tsx",
+      "purpose": "Rare links (shared by exactly 2–5 āyāt); My links (links, leads, groups, coverage, speakers); the By grammar mode of Search"
+    },
+    {
+      "path": "app/src/components/case/EvidenceCount.tsx",
+      "purpose": "the line that says how many separate āyāt a meaning or verdict rests on"
+    },
+    {
+      "path": "corpus-core/src/occurrences.ts, voices.ts, wording.ts",
+      "purpose": "every occurrence of a marker, shape or pattern; speech openers and pronouns; the wording check; two āyāt word against word (routes/tools.ts)"
+    },
+    {
+      "path": "server/migrations/0017_rules_characters.sql",
+      "purpose": "research.rules, rule_marks, characters, mentions under row-level security; listeners and basis on speech; resolved and resolution on links; seeds the plan features rules and characters"
+    },
+    {
+      "path": "app/src/screens/RuleChecks.tsx, Characters.tsx, Dialogue.tsx, Spellings.tsx, WordingCheck.tsx",
+      "purpose": "Rule checks; Characters; Dialogue (a sūrah as a script); Spellings; the Check wording mode of Search"
+    },
+    {
+      "path": "app/src/components/research/places.tsx, app/src/lib/ruleHandoff.ts",
+      "purpose": "shared pieces for lists of places (scope labels, a place's lit line, the in-page confirm); handing a scope from the Links panel to a new rule"
+    },
+    {
+      "path": "app/src/components/reader/AyahDiff.tsx",
+      "purpose": "What differs: two āyāt word against word, inside compare here"
+    },
+    {
+      "path": "app/src/components/case/FalsifierField.tsx",
+      "purpose": "What would prove this wrong? on a case"
+    },
+    {
+      "path": "corpus-core/src/spread.ts, supplications.ts, frame.ts",
+      "purpose": "where roots occur by sūrah and page; where the Lord is addressed; the roots a sūrah's ends share (routes/tools.ts)"
+    },
+    {
+      "path": "server/migrations/0018_revisions_parts_skips.sql",
+      "purpose": "research.revisions (taking over from form_revisions), a part on mentions, research.speech_skips"
+    },
+    {
+      "path": "app/src/components/research/RevisionTrail.tsx, MotifSpread.tsx",
+      "purpose": "Earlier versions, used on dossiers, verdicts, root meanings and indications; a motif's spread by sūrah and page"
+    },
+    {
+      "path": "app/src/screens/Supplications.tsx, SurahFrame.tsx",
+      "purpose": "Supplications; Opening and close"
+    },
+    {
+      "path": "app/src/lib/searchHandoff.ts",
+      "purpose": "another screen asks Search to open in one mode (Supplications asks for Check wording)"
+    },
+    {
+      "path": "app/src/App.tsx (Screens)",
+      "purpose": "the showing screen and, behind the reader, the screen a jump was made from, kept alive for the way back"
+    },
+    {
+      "path": "app/src/lib/clips.ts",
+      "purpose": "the clips: id, title, length, Guide chapter; openClips() plays them in place"
+    },
+    {
+      "path": "app/src/components/ClipPlayer.tsx",
+      "purpose": "ClipHost (the dialog, mounted once), ClipPlayer (the frame, the clock, the controls), HowItWorks (the help mark beside a title or a menu entry)"
+    },
+    {
+      "path": "app/public/clips/player.html, <id>.json",
+      "purpose": "the stage a clip is drawn on, in a sandboxed frame, and one file of scene code per clip"
+    },
+    {
+      "path": "app/scripts/build-clip.mjs",
+      "purpose": "builds a clip's file from a saved copy of its film"
     }
   ],
   "glossary": {
-    "feature": "Something you DO (publish, review, establish, administer). Gated by role.",
-    "resource": "Something you READ (the corpus, the community, a translation, a dictionary). Gated by plan.",
-    "tier": "A rung on the plan ladder (plan_tiers). Higher rank unlocks more.",
-    "min_plan": "A resource's requirement: a tier, 'free' (signed in), or NULL (public).",
-    "API token": "mqrg_… — a revocable credential that acts as its user; how the MCP signs in.",
+    "role": "A person's standing on the ladder (reader < student < researcher < scholar < moderator < maintainer). Decides what they may DO: publish, review, establish, administer.",
+    "plan / tier": "What an account has paid for — a rung on the plan ladder (plan_tiers). Decides what it may USE and READ. Higher rank unlocks more.",
+    "plan feature": "One of 23 things a plan can unlock (text, search, notes, cases, community, ai, …), each with one rule. Locked corpus reads answer 402; a locked feature over the reader's own records is read-only.",
+    "min_plan": "A rule's requirement: a tier, 'free' (signed in), or NULL (public).",
+    "feature_access": "The table that holds which ROLE publishing needs (researcher by default). Not to be confused with plan features.",
+    "API token": "mqrg_… — a revocable credential that reads as its user and may only propose; how the MCP signs in.",
+    "AI boundary": "What a token request may do to a reader's research: add its own tagged proposals, change only what it added, never set a primary gloss, a verdict or an established meaning.",
     "locally established": "A form meaning YOU established, in your own research.",
-    "globally established": "The reading moderators accepted as the group's; lives on the cloud.",
+    "globally established": "The reading reviewers accepted as the group's; lives on the server.",
+    "claim": "One author's reading of one subject (a form or a root), with its argument; successive readings are versions of it.",
     "dissent": "A recorded disagreement with a globally established reading, preserved not resolved.",
-    "divergence (⚖)": "A form you established whose meaning differs from the group's. Computed live on the remote.",
+    "divergence (⚖)": "A form you established whose meaning differs from the group's. Computed live on the server ('Where I stand apart').",
     "audience": "Who may see a published result: at least a role and at least a plan. Proposed by the author, confirmed by the reviewer.",
-    "role ladder": "reader < student < researcher < scholar < moderator < maintainer — data the maintainer edits; the three fixed rungs carry the staff powers."
+    "role ladder": "reader < student < researcher < scholar < moderator < maintainer — data the maintainer edits; the three fixed rungs carry the staff powers.",
+    "link (marker)": "Something two or more āyāt share: a phrase of three or more words, two adjacent words, a written word, a dictionary form or a root. Its rarity is the number of āyāt that carry it; a marker in two āyāt ties exactly those two.",
+    "saved link / lead": "A link the reader keeps between two word spans, with what they share, a kind, a group name and a note. With only one end it is a lead: noticed, the other end still to find.",
+    "speaker tag": "The reader's record of who speaks in a span of an āyah and to whom. The corpus does not say, so it is research, not corpus data.",
+    "rule check": "A rule the reader states, what they say would prove it wrong, and a mark on each place it covers: fits, exception or not sure. The places come from the corpus, complete.",
+    "character / mention": "A character is someone the reader names. A mention points one place at a character as a name, title, description or pronoun; it is potential until the reader establishes it.",
+    "tension": "A saved link of the kind 'these two seem to disagree, to me'. Open until the reader settles it and says how.",
+    "speech opener": "A word that introduces speech (قال، قالوا، قل، نادى). The corpus finds them; who speaks is the reader's speaker tag.",
+    "earlier version": "A text the reader replaced (a verdict, an established meaning, a root meaning, an indication), kept with its date and, if they say, why they changed it.",
+    "rests on": "The count of what stands behind a case: āyāt for and against, the reader's observations, and cited works by kind (dictionary, tafsīr, narration, outside story).",
+    "part (of a mention)": "Which pronoun of a word a mention points at: 0 is the word itself, 1, 2 … the pronouns in the corpus's order.",
+    "form": "A word's stem as written, without prefixes and suffixes (سْمِ in بِسْمِ): word_occurrences.form_arabic, the reader's Word.form. Per-form meanings and the evidence drawer's rows are keyed by it. Not the whole word (Word.arabic) and not the lemma.",
+    "clip": "A short silent animation of one feature in use, drawn in the app from its film's code."
   },
-  "notice": "The maintainer account (mansoor@wimetrix.com) is maintainer · free, and the corpus + community rules are pro — so the app will say reading needs the pro plan. Admin → People → Change → Pro, or Admin → Who can read. The old research.db files are gone (in the Recycle Bin); research starts empty in the account.",
+  "notice": "After migration 0013 the read-assist tools are free to any signed-in account, while the reader's own study (notes, indications, my meanings, motifs) and research & publication (cases, publish, community, divergences, the AI assistant) default to pro. Moderators and maintainers pass every plan gate, so staff never see those locks; grant plans to everyone else in Admin → People, or relax a rule in Admin → What each plan may use.",
   "openQuestions": [
     "Billing provider integration (the plan-grant seam) — next.",
-    "Should maintainers bypass resource gates automatically?",
-    "Corpus patches: a Postgres target so corrections reach the cloud copy.",
+    "Corpus patches: a Postgres target so corrections reach the cloud copy without re-running corpus:migrate.",
     "Submissions have an audience but no review UI in the app yet (claims do).",
-    "Upgrade vitest 2 → current (dev-only advisories)."
+    "Redaction and tombstones: the redactions table exists, nothing writes it.",
+    "Deleting an account (and its research) from the app.",
+    "Upgrade vitest 2 → current (dev-only advisories).",
+    "For the SSO's owner: whether refresh tokens are issued, and the session lifetimes.",
+    "For the SSO's owner: a way to ask the SSO whether a user still exists, so API tokens need not rely on the 7-day sign-in rule (SSO_RECHECK_DAYS).",
+    "For the SSO's owner: desktop (Electron) client support, so the desktop window can sign in."
   ],
   "deployment": {
     "guide": "DEPLOY.md",
-    "shape": "One Linux VPS, docker compose (deploy/): Postgres 16 + the research server (server/Dockerfile) + Caddy (automatic HTTPS). Only 80/443 exposed.",
-    "container": "entrypoint: serve (config check → migrations → server) | corpus-migrate | corpus-parity | bootstrap | set-password | set-plan | access | smoke",
-    "safety": "NODE_ENV=production refuses to start without a real AUTH_SECRET, DATABASE_URL, an https REMOTE_BASE_URL, or with SMTP chosen but unset (config.ts deployProblems).",
-    "cookies": "Over HTTPS the session cookie is SameSite=None; Secure — the app runs on the reader's localhost, a different site from the server.",
-    "email": "SMTP (nodemailer, src/mailer.ts): password reset (app: Account → Email me a reset link → the server's /reset-password page) and magic links. console transport prints them.",
+    "shape": "One Linux VPS, docker compose (deploy/): Postgres 16 + the research server (server/Dockerfile) + Caddy (automatic HTTPS), which also carries the built web app (deploy/web.Dockerfile) and serves it at https://<domain>/, proxying every other path to the server. Only 80/443 exposed.",
+    "container": "entrypoint: serve (config check → migrations → server) | migrate | corpus-migrate | corpus-parity | bootstrap | set-plan | access | smoke",
+    "update": "deploy/update.sh — pulls main (or a named branch), backs up, rebuilds and waits for health.",
+    "safety": "NODE_ENV=production refuses to start without DATABASE_URL, an https REMOTE_BASE_URL or an https OIDC_ISSUER, or with a development-only OIDC_DEV_* setting present (config.ts deployProblems).",
+    "signIn": "Through the MQ SSO; the server keeps no secret for it, only the issuer and client id (OIDC_ISSUER, OIDC_CLIENT_ID). The app is served at https://research-gate.mqadmin.site/ (and the public demo at https://mqrg.duckdns.org/) with its callback at /callback; the SSO returns only to those exact addresses. The server always allows its own origin (CORS); CORS_ORIGINS adds others. No cookies, no mail.",
     "backups": "deploy/backup.sh — nightly pg_dump, 14 days; copy off the machine.",
-    "appBuild": "VITE_REMOTE_URL=https://<domain> at build time (desktop:dist or npm start)."
+    "appBuild": "The hosted web app is built by docker compose with the right address. A local `npm start` or the desktop window learns it at build time: VITE_REMOTE_URL=https://<domain>."
+  },
+  "clips": {
+    "what": "Thirty short silent animations of the real screens in use, one per feature and a one-minute tour. Each shows a tool finding and counting and a reader deciding; none states a meaning; every word and number in them comes from the corpus.",
+    "inTheApp": "app/public/clips/<id>.json (the scenes' code and styles, about 1.2 MB in all, fetched one at a time), listed in app/src/lib/clips.ts, drawn by app/public/clips/player.html in a frame sandboxed to scripts only (no session, no storage), with the clock and controls in app/src/components/ClipPlayer.tsx. They play in a dialog over the screen: from a Guide chapter's Watch row, from the help mark ? beside a screen's title and beside each entry of the Study menu (one list for both, SCREEN_CLIPS in lib/clips.ts), in the reader's ☰ menu, the Links panel, the indication editor and the account panel, and from Home's New here? line. Open to everyone; no plan feature.",
+    "films": "Each clip was made as a Motion film on claude.ai (private to the maintainer's account). To remake one: change the film, save its store to a folder, and run node app/scripts/build-clip.mjs <id> <folder>. A film can also be exported from its page as an MP4 with its score; the app does not use those.",
+    "notInTheApp": "Sound. The films carry a wordless score; the in-app player is silent.",
+    "list": [
+      {
+        "id": "overview",
+        "title": "MQ Research Gate in one minute",
+        "seconds": 60,
+        "guideChapter": "welcome",
+        "film": "https://claude.ai/artifact/6takqizTFhXQ2acFTczL1Z"
+      },
+      {
+        "id": "reading",
+        "title": "Reading",
+        "seconds": 36,
+        "guideChapter": "read",
+        "film": "https://claude.ai/artifact/F5KK73kLZGd6n3E92ae1h5"
+      },
+      {
+        "id": "word",
+        "title": "A word's menu",
+        "seconds": 35,
+        "guideChapter": "word",
+        "film": "https://claude.ai/artifact/6PqbYMAZ1A2QpQWnyqUmWK"
+      },
+      {
+        "id": "roots",
+        "title": "A root's page",
+        "seconds": 40,
+        "guideChapter": "word",
+        "film": "https://claude.ai/artifact/5k1F6BGgRGnvqZJiDk4DB3"
+      },
+      {
+        "id": "trails",
+        "title": "Following a thread",
+        "seconds": 40,
+        "guideChapter": "trails",
+        "film": "https://claude.ai/artifact/THKMoqNzvHsnG8HynnYmSt"
+      },
+      {
+        "id": "search",
+        "title": "Search and jump",
+        "seconds": 40,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/GTMq5yv3LTtvUPC7i3rTnx"
+      },
+      {
+        "id": "grammar",
+        "title": "Search by grammar",
+        "seconds": 36.25,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/2adVdoGwE92jsVppS919ec"
+      },
+      {
+        "id": "links",
+        "title": "Links",
+        "seconds": 35,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/26Sauu4gnsrkppzhKM5qB1"
+      },
+      {
+        "id": "saving-links",
+        "title": "Saving a link",
+        "seconds": 38,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Ep4dvvZMUDfa3tr5NPcmSU"
+      },
+      {
+        "id": "rare-links",
+        "title": "Rare links",
+        "seconds": 35.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Btp8uBE67k2y6AZ58z3UMu"
+      },
+      {
+        "id": "spellings",
+        "title": "Spellings",
+        "seconds": 38,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/Rs9XWd8L4sBNUrKiokawu3"
+      },
+      {
+        "id": "supplications",
+        "title": "Supplications",
+        "seconds": 36,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/HGJmCR2EkNycy1y7C6RziA"
+      },
+      {
+        "id": "frame",
+        "title": "Opening and close",
+        "seconds": 36,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/YQCH4zNkt5MQTkBUnDFZVn"
+      },
+      {
+        "id": "way-back",
+        "title": "The way back",
+        "seconds": 27.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/637pGqh7jhauSbXeDeESix"
+      },
+      {
+        "id": "lens",
+        "title": "The āyah lens",
+        "seconds": 37.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/MWQFc6yxojEtWXMVgkF8gc"
+      },
+      {
+        "id": "compare",
+        "title": "Compare",
+        "seconds": 37.5,
+        "guideChapter": "tools",
+        "film": "https://claude.ai/artifact/8g7wBPtHgzSWfwwm3VaJGy"
+      },
+      {
+        "id": "rule-checks",
+        "title": "Rule checks",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/N8Y9S1NjQDzubCitUuTBYG"
+      },
+      {
+        "id": "characters",
+        "title": "Characters",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/MGmXbMsDo3QJJQFt9Qw8J2"
+      },
+      {
+        "id": "pronouns",
+        "title": "Pronouns",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/CYt4pBjnqSV2hWVrEjk5Dn"
+      },
+      {
+        "id": "dialogue",
+        "title": "Dialogue",
+        "seconds": 40,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/J9KqTxTnR8UA8CgERUZGpB"
+      },
+      {
+        "id": "tensions",
+        "title": "Tensions",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/BWGQg2N1qFRWKiUaErvMR5"
+      },
+      {
+        "id": "evidence",
+        "title": "What a reading rests on",
+        "seconds": 38.75,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/QJohurh9GDFRZYRPmg3KZf"
+      },
+      {
+        "id": "versions",
+        "title": "Earlier versions",
+        "seconds": 36,
+        "guideChapter": "checking",
+        "film": "https://claude.ai/artifact/URwU1xZ25SVxEWqpo8eaiR"
+      },
+      {
+        "id": "notes",
+        "title": "Notes and questions",
+        "seconds": 38.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/Wn9nZKXqLu9VJd3TwxT8TY"
+      },
+      {
+        "id": "indications",
+        "title": "Indications",
+        "seconds": 37.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/MfQtjWtJEbVJ1dsaS4b1no"
+      },
+      {
+        "id": "motifs",
+        "title": "Motifs",
+        "seconds": 37.5,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/XrWF31SDKbUpy8ZTp87eks"
+      },
+      {
+        "id": "vault",
+        "title": "Vault",
+        "seconds": 40,
+        "guideChapter": "study",
+        "film": "https://claude.ai/artifact/WVQULA5bWmTJDHG3C5VwqR"
+      },
+      {
+        "id": "cases",
+        "title": "A case and its board",
+        "seconds": 38.75,
+        "guideChapter": "research",
+        "film": "https://claude.ai/artifact/GDjdAUYecCkTBCAHCHc3Ha"
+      },
+      {
+        "id": "publish",
+        "title": "Publishing and review",
+        "seconds": 37,
+        "guideChapter": "research",
+        "film": "https://claude.ai/artifact/DyWYfPSYPyXEWbLB6AdB9o"
+      },
+      {
+        "id": "assistant",
+        "title": "Your AI assistant",
+        "seconds": 37.5,
+        "guideChapter": "ai",
+        "film": "https://claude.ai/artifact/CPhDiPCQqMLqnEWrQASdhn"
+      }
+    ]
   }
 }

@@ -4,6 +4,7 @@ import { archive } from "../persistence/db";
 import { useAsync } from "../hooks/useAsync";
 import { useAppState, useAppDispatch } from "../state/store";
 import { CaseDesk } from "../components/case/CaseDesk";
+import { HowItWorks } from "../components/ClipPlayer";
 
 function spaced(root: string): string {
   return root.split("").join("\u00A0"); // nbsp: root letters must not wrap
@@ -25,8 +26,10 @@ export function Investigate() {
 
   return (
     <div className="sheet">
-      <h1>The Case Archive</h1>
-      <p className="subtitle">Open investigations and closed verdicts, kept under seal.</p>
+      <header className="home-head">
+        <h1>Investigate<HowItWorks screen="investigate" of="Investigate" /></h1>
+        <p className="subtitle">Open investigations and closed verdicts, kept under seal.</p>
+      </header>
       <div className="rule">🔏</div>
 
       {cases.loading && <p className="loading">Opening the drawer…</p>}

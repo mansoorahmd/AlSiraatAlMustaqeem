@@ -13,7 +13,7 @@ const made: string[] = [];
 const tag = randomBytes(3).toString("hex");
 async function account(name: string, role: string, plan: string) {
   const [u] = await pgRunner.query(
-    "INSERT INTO users (email, display_name, role, plan) VALUES ($1, $2, $3, $4) RETURNING id",
+    "INSERT INTO users (sso_sub, email, display_name, role, plan) VALUES ($1, $1, $2, $3, $4) RETURNING id",
     [`audience-smoke-${name}-${tag}@example.test`, name, role, plan]);
   made.push(String(u!.id));
   const t = await createToken(pgRunner, String(u!.id), "smoke");

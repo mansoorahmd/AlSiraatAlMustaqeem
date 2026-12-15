@@ -2,6 +2,7 @@
   {
     "position": 1,
     "arabic": "بِسْمِ",
+    "form": "سْمِ",
     "gloss": "In (the) name",
     "transliteration": "bis'mi",
     "lemma": "ٱسْم",
@@ -13,6 +14,7 @@
   {
     "position": 2,
     "arabic": "ٱللَّهِ",
+    "form": "ٱللَّهِ",
     "gloss": "(of) Allah",
     "transliteration": "l-lahi",
     "lemma": "ٱللَّه",
@@ -24,6 +26,7 @@
   {
     "position": 3,
     "arabic": "ٱلرَّحْمَٰنِ",
+    "form": "رَّحْمَٰنِ",
     "gloss": "the Most Gracious",
     "transliteration": "l-raḥmāni",
     "lemma": "رَّحْمَٰن",
@@ -35,6 +38,7 @@
   {
     "position": 4,
     "arabic": "ٱلرَّحِيمِ",
+    "form": "رَّحِيمِ",
     "gloss": "the Most Merciful",
     "transliteration": "l-raḥīmi",
     "lemma": "رَّحِيم",
@@ -46,6 +50,7 @@
   {
     "position": 5,
     "arabic": null,
+    "form": null,
     "gloss": "(1)",
     "transliteration": null,
     "lemma": null,

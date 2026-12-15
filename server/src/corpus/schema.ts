@@ -22,6 +22,8 @@ export const SCHEMA = "corpus";
 export interface TableSpec {
   name: string;
   pk: string;
+  /** a composite primary key, in order (pk is its first column); verification pages on all of it */
+  keyColumns?: string[];
   /** an identity column whose sequence must be advanced past the copied ids */
   identity?: boolean;
 }
@@ -40,6 +42,10 @@ export const TABLES: TableSpec[] = [
   { name: "verse_translations", pk: "id", identity: true },
   { name: "words", pk: "id" },
   { name: "word_segments", pk: "id", identity: true },
+  { name: "reading_transmitters", pk: "id" },
+  { name: "reading_variants", pk: "id" },
+  { name: "reading_variant_readers", pk: "variant_id", keyColumns: ["variant_id", "transmitter_id"] },
+  { name: "reading_verses", pk: "transmitter_id", keyColumns: ["transmitter_id", "verse_key"] },
 ];
 
 const T = `text COLLATE "C"`;
@@ -223,6 +229,63 @@ CREATE TABLE ${SCHEMA}.word_segments (
   UNIQUE (verse_key, word_position, segment_number)
 );
 
+-- The variant readings (qirāʾāt), built by corpus-core/scripts/qiraat-build.mjs --into-corpus.
+CREATE TABLE ${SCHEMA}.reading_transmitters (
+  id          integer PRIMARY KEY,
+  reader      ${T} NOT NULL,
+  transmitter ${T} NOT NULL,
+  has_text    integer NOT NULL,
+  kfgqpc_text ${T},
+  UNIQUE (reader, transmitter)
+);
+
+CREATE TABLE ${SCHEMA}.reading_variants (
+  id               integer PRIMARY KEY,
+  verse_key        ${T} NOT NULL,
+  word_position    integer,
+  word_positions   ${T} NOT NULL,
+  variant_arabic   ${T},
+  variant_translit ${T},
+  arabic_source    ${T},
+  source           ${T} NOT NULL,
+  kind             ${T} NOT NULL,
+  effect           ${T} NOT NULL,
+  effect_lemma     ${T},
+  effect_root      ${T},
+  effect_found_at  ${T},
+  effect_by        ${T},
+  checked          ${T} NOT NULL,
+  decision         ${T},
+  decision_note    ${T}
+);
+
+CREATE TABLE ${SCHEMA}.reading_variant_readers (
+  variant_id     integer NOT NULL,
+  transmitter_id integer NOT NULL,
+  taysir         integer NOT NULL,
+  kfgqpc_arabic  ${T},
+  compared       ${T},
+  listed         ${T},
+  qf             ${T},
+  PRIMARY KEY (variant_id, transmitter_id)
+);
+
+CREATE TABLE ${SCHEMA}.reading_verses (
+  transmitter_id integer NOT NULL,
+  verse_key      ${T} NOT NULL,
+  basis          ${T} NOT NULL,
+  "text"         ${T},
+  their_verses   ${T},
+  their_breaks   ${T},
+  differs        ${T} NOT NULL,
+  alternatives   ${T},
+  note           ${T},
+  converted      ${T},
+  unconverted    ${T},
+  unpaired       ${T},
+  PRIMARY KEY (transmitter_id, verse_key)
+);
+
 -- The edition this copy holds, in the same keys the signed-patch channel uses
 -- (corpus-core/src/corpus/patch.ts), plus where it came from.
 CREATE TABLE ${SCHEMA}.corpus_meta (
@@ -232,7 +295,7 @@ CREATE TABLE ${SCHEMA}.corpus_meta (
 `;
 
 /** Expected number of foreign keys after load — the verifier checks they all exist. */
-export const FOREIGN_KEY_COUNT = 9;
+export const FOREIGN_KEY_COUNT = 12;
 
 /** Everything that is created after the rows are in. */
 export const POST_LOAD = `
@@ -245,12 +308,17 @@ ALTER TABLE ${SCHEMA}.verse_translations ADD FOREIGN KEY (resource_id)  REFERENC
 ALTER TABLE ${SCHEMA}.words              ADD FOREIGN KEY (verse_id)     REFERENCES ${SCHEMA}.verses(id);
 ALTER TABLE ${SCHEMA}.words              ADD FOREIGN KEY (root_form_id) REFERENCES ${SCHEMA}.root_forms(id);
 ALTER TABLE ${SCHEMA}.word_segments      ADD FOREIGN KEY (root_form_id) REFERENCES ${SCHEMA}.root_forms(id);
+ALTER TABLE ${SCHEMA}.reading_variant_readers ADD FOREIGN KEY (variant_id)     REFERENCES ${SCHEMA}.reading_variants(id);
+ALTER TABLE ${SCHEMA}.reading_variant_readers ADD FOREIGN KEY (transmitter_id) REFERENCES ${SCHEMA}.reading_transmitters(id);
+ALTER TABLE ${SCHEMA}.reading_verses          ADD FOREIGN KEY (transmitter_id) REFERENCES ${SCHEMA}.reading_transmitters(id);
 
 CREATE INDEX idx_rf_lemma_ar     ON ${SCHEMA}.root_forms(lemma_arabic);
 CREATE INDEX idx_rf_pos          ON ${SCHEMA}.root_forms(pos);
 CREATE INDEX idx_rf_root_id      ON ${SCHEMA}.root_forms(root_id);
 CREATE INDEX idx_rm_root_id      ON ${SCHEMA}.root_meanings(root_id);
 CREATE INDEX idx_rm_source       ON ${SCHEMA}.root_meanings(source);
+CREATE INDEX idx_rv_kind         ON ${SCHEMA}.reading_variants(kind);
+CREATE INDEX idx_rv_place        ON ${SCHEMA}.reading_variants(verse_key, word_position);
 CREATE INDEX idx_roots_arabic    ON ${SCHEMA}.roots(root_arabic);
 CREATE INDEX idx_seg_lemma_ar    ON ${SCHEMA}.word_segments(lemma_arabic);
 CREATE INDEX idx_seg_pos         ON ${SCHEMA}.word_segments(pos);

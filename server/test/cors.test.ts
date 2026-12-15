@@ -1,51 +1,57 @@
-// Regression: CORS must cover EVERY route the app calls, not just /api/auth/*.
+// CORS must cover EVERY route the app calls. A browser turns a missing
+// Access-Control-Allow-Origin into a thrown fetch — indistinguishable from the server being down —
+// so a gap here surfaces in the app as the misleading "research server isn't reachable".
 //
-// A browser turns a missing Access-Control-Allow-Origin into a thrown fetch — indistinguishable
-// from the server being down — so a gap here surfaces in the app as the misleading "research
-// server isn't reachable". That happened; this stops it happening again.
+// The app sends its SSO access token as `Authorization: Bearer …` (never a cookie), so the rules
+// are: the app's origins only, the Authorization header allowed, no credentials, preflights
+// cached, and WWW-Authenticate readable so the app sees an invalid_token answer.
 
 import { describe, it, expect } from "vitest";
-import type { Hono } from "hono";
-import type { Env } from "../src/roles.js";
+import { createApp } from "../src/app.js";
 
-const ORIGIN = "http://localhost:5174";        // the Vite dev server
-const DESKTOP = "http://127.0.0.1:51789";      // the Electron shell's stable port
+const APP = "http://127.0.0.1:8000";         // the local app, the address the SSO redirects to
 const EVIL = "http://evil.example.com";
+// a bearer that isn't a JWT never reaches the issuer: no network in this test
+const app = createApp({ session: { verify: async () => null } });
 
-// Resolved at module load (before collection) so the skip decision is accurate: createApp
-// imports the Better Auth instance, which only exists where better-auth is installed.
-process.env.DATABASE_URL ??= "postgres://postgres:researchgate@localhost:5432/researchgate";
-let app: Hono<Env> | null = null;
-try {
-  const { createApp } = await import("../src/app.js");
-  app = createApp();
-} catch {
-  app = null;
-}
-const ready = app !== null;
+const preflight = (path: string, origin = APP) => app.request(path, {
+  method: "OPTIONS",
+  headers: { origin, "access-control-request-method": "GET", "access-control-request-headers": "authorization,content-type" },
+});
 
-const allow = async (path: string, origin = ORIGIN) =>
-  (await app!.request(path, { headers: { origin } })).headers.get("access-control-allow-origin");
-
-describe.skipIf(!ready)("CORS covers the app-facing routes", () => {
-  it("allows the app origin on /me, /invites and the auth endpoints", async () => {
+describe("CORS for the app", () => {
+  it("allows the app's origin on every kind of route it calls", async () => {
     for (const path of [
-      "/me", "/invites", "/invites/redeem", "/submissions", "/api/auth/session", "/health",
+      "/me", "/me/name", "/me/tokens", "/plan-features", "/corpus/verses/1:1", "/research/notes",
+      "/submissions", "/claims", "/community/readings", "/admin/users", "/health",
     ]) {
-      expect(await allow(path), `missing CORS on ${path}`).toBe(ORIGIN);
+      const res = await preflight(path);
+      expect(res.headers.get("access-control-allow-origin"), `missing CORS on ${path}`).toBe(APP);
+    }
+    const health = await app.request("/health", { headers: { origin: APP } });
+    expect(health.headers.get("access-control-allow-origin")).toBe(APP);
+  });
+
+  it("does not allow another origin — not localhost, not another port, not a stranger", async () => {
+    for (const origin of ["http://localhost:8000", "http://127.0.0.1:5174", EVIL]) {
+      expect((await preflight("/me", origin)).headers.get("access-control-allow-origin")).not.toBe(origin);
     }
   });
 
-  it("allows the desktop shell origin", async () => {
-    expect(await allow("/me", DESKTOP)).toBe(DESKTOP);
+  it("allows the Authorization header, caches the preflight, and never offers credentials", async () => {
+    const res = await preflight("/me");
+    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("authorization");
+    expect(res.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("content-type");
+    expect(Number(res.headers.get("access-control-max-age"))).toBeGreaterThan(0);
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
   });
 
-  it("does not allow an untrusted origin", async () => {
-    expect(await allow("/me", EVIL)).not.toBe(EVIL);
-  });
-
-  it("sends credentials:true so the session cookie is usable", async () => {
-    const res = await app!.request("/me", { headers: { origin: ORIGIN } });
-    expect(res.headers.get("access-control-allow-credentials")).toBe("true");
+  it("an invalid token's 401 is readable by the app, header and all", async () => {
+    const res = await app.request("/me", { headers: { origin: APP, authorization: "Bearer not-a-jwt" } });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("access-control-allow-origin")).toBe(APP);
+    expect(res.headers.get("www-authenticate")).toBe('Bearer error="invalid_token"');
+    expect(res.headers.get("access-control-expose-headers")?.toLowerCase()).toContain("www-authenticate");
+    expect(await res.json()).toMatchObject({ code: "invalid_token" });
   });
 });

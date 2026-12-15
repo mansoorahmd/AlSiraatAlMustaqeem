@@ -11,6 +11,17 @@ export interface McpResearch {
   listNotes(opts?: { verse?: string; root?: string; lemma?: string }): Promise<Doc[]>;
   getNote(id: string): Promise<Doc | undefined>;
   saveNote(doc: Doc): Promise<Doc>;
+  listLinks(opts?: { verse?: string; chapter?: number; status?: string; label?: string; kind?: string }): Promise<Doc[]>;
+  saveLink(doc: Doc): Promise<Doc>;
+  listSpeech(opts?: { verse?: string; chapter?: number; speaker?: string }): Promise<Doc[]>;
+  saveSpeech(doc: Doc): Promise<Doc>;
+  listRules(): Promise<Doc[]>;
+  getRule(id: string): Promise<Doc | undefined>;
+  suggestRuleMarks(id: string, marks: Doc[]): Promise<{ saved: number }>;
+  listCharacters(): Promise<Doc[]>;
+  getCharacter(id: string): Promise<Doc | undefined>;
+  listMentions(opts?: { verse?: string; chapter?: number; character?: string; status?: string }): Promise<Doc[]>;
+  addMentions(mentions: Doc[]): Promise<{ saved: number }>;
   listCases(): Promise<Doc[]>;
   getCase(id: string): Promise<Doc | undefined>;
   saveCase(doc: Doc): Promise<Doc>;
@@ -52,12 +63,17 @@ export function remoteResearch(base: string, token?: string, fetchImpl: Fetch = 
       throw new ResearchAccessError(`Can't reach the research server at ${base} — is it running? (Set REMOTE_URL.)`);
     }
     if (res.status === 401) {
+      // a real token, paused because its owner hasn't signed in to the app lately: say so
+      const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
+      if (body.code === "sso_stale" && body.detail) throw new ResearchAccessError(body.detail);
       throw new ResearchAccessError(token
         ? "The research server didn't accept this MCP's token — it may be revoked. Create a new one in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN."
         : "The reader's research is in their account: create a token in the app (Account → Connect an AI assistant) and set REMOTE_TOKEN in this MCP's config.");
     }
     const detail = async () => ((await res.json().catch(() => ({}))) as { detail?: string }).detail;
     if (res.status === 403) throw new ResearchRefused((await detail()) ?? "the research server refused this write");
+    // a feature this plan has read-only (server/src/plan-features.ts): say so, don't retry
+    if (res.status === 402) throw new ResearchRefused(`${(await detail()) ?? "this needs a higher plan"} — the reader's plan has it read-only.`);
     if (res.status === 404 && missing !== undefined) {
       const d = await detail();
       if (typeof d === "string") return missing;   // the route's own "not found"
@@ -81,6 +97,17 @@ export function remoteResearch(base: string, token?: string, fetchImpl: Fetch = 
     listNotes: (o = {}) => get(`/notes${qs({ verse: o.verse, root: o.root, lemma: o.lemma })}`),
     getNote: (id) => orUndefined(get<Doc | null>(`/notes/${k(id)}`, null)),
     saveNote: (doc) => put(`/notes/${k(doc.id)}`, doc),
+    listLinks: (o = {}) => get(`/links${qs({ verse: o.verse, chapter: o.chapter ? String(o.chapter) : undefined, status: o.status, label: o.label, kind: o.kind })}`),
+    saveLink: (doc) => put(`/links/${k(doc.id)}`, doc),
+    listSpeech: (o = {}) => get(`/speech${qs({ verse: o.verse, chapter: o.chapter ? String(o.chapter) : undefined, speaker: o.speaker })}`),
+    saveSpeech: (doc) => put(`/speech/${k(doc.id)}`, doc),
+    listRules: () => get("/rules"),
+    getRule: (id) => orUndefined(get<Doc | null>(`/rules/${k(id)}`, null)),
+    suggestRuleMarks: (id, marks) => put(`/rules/${k(id)}/marks`, { marks }),
+    listCharacters: () => get("/characters"),
+    getCharacter: (id) => orUndefined(get<Doc | null>(`/characters/${k(id)}`, null)),
+    listMentions: (o = {}) => get(`/mentions${qs({ verse: o.verse, chapter: o.chapter ? String(o.chapter) : undefined, character: o.character, status: o.status })}`),
+    addMentions: (mentions) => put("/mentions", { mentions }),
     listCases: () => get("/cases"),
     getCase: (id) => orUndefined(get<Doc | null>(`/cases/${k(id)}`, null)),
     saveCase: (doc) => put(`/cases/${k(doc.id)}`, doc),

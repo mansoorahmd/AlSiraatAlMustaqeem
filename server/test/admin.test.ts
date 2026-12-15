@@ -30,7 +30,7 @@ beforeEach(async () => {
   clearTierCache(r);
   clearResourceAccessCache(r);
   const rows = await r.query(
-    `INSERT INTO users (email, role, plan) VALUES ('boss@x.org', 'maintainer', 'pro'), ('amina@x.org', 'researcher', 'free')
+    `INSERT INTO users (sso_sub, email, role, plan) VALUES ('boss@x.org', 'boss@x.org', 'maintainer', 'pro'), ('amina@x.org', 'amina@x.org', 'researcher', 'free')
      RETURNING id, email`);
   boss = String(rows.find((u) => u.email === "boss@x.org")!.id);
   amina = String(rows.find((u) => u.email === "amina@x.org")!.id);

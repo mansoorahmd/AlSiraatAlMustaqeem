@@ -2,10 +2,12 @@
 //
 // A token is `mqrg_` + 32 random bytes (base64url). It is returned ONCE, at creation; only its
 // SHA-256 is stored, so a leaked database doesn't leak working tokens. A request bearing it gets
-// exactly its owner's role and plan (session.ts). Revoked tokens stop working at once.
+// exactly its owner's role and plan (session.ts). Revoked tokens stop working at once, and a
+// token pauses while its owner hasn't signed in through the SSO recently (userForToken).
 
 import { createHash, randomBytes } from "node:crypto";
 import type { SqlRunner } from "./migrate.js";
+import { config } from "./config.js";
 
 export const TOKEN_PREFIX = "mqrg_";
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -55,17 +57,43 @@ export async function revokeToken(r: SqlRunner, userId: string, id: string): Pro
   return done.length > 0;
 }
 
-/** Whose token is this? null for anything unknown, malformed or revoked. Notes the use,
- *  at most once a minute per token, so a chatty client doesn't turn reads into writes. */
-export async function userForToken(r: SqlRunner, token: string): Promise<string | null> {
-  if (!token.startsWith(TOKEN_PREFIX) || token.length < TOKEN_PREFIX.length + 20) return null;
+/** What a presented token turns out to be. */
+export type TokenOwner =
+  | { status: "ok"; userId: string }
+  /** a real token, but its owner hasn't signed in through the SSO for SSO_RECHECK_DAYS */
+  | { status: "stale" }
+  /** unknown, malformed or revoked */
+  | { status: "unknown" };
+
+/** What a stale token's request is told (session.ts, mcp-http.ts). */
+export const SSO_STALE_DETAIL =
+  "this API token is paused because its owner hasn't signed in to MQ Research Gate recently. " +
+  "Sign in to the app again, and the token works again.";
+
+/**
+ * Whose token is this? Both ways a token arrives (session.ts for the routes, mcp-http.ts for the
+ * hosted MCP) ask here, so the rules hold for both:
+ *   • an unknown, malformed or revoked token is nobody's
+ *   • a token works only while its owner's last SSO sign-in (users.sso_seen_at, identity.ts) is
+ *     within `recheckDays`: the server can't ask the SSO whether an account still exists, so a
+ *     token must not outlive the person signing in. Signing in again revives it.
+ * Notes the use, at most once a minute per token, so a chatty client doesn't turn reads into writes.
+ */
+export async function userForToken(
+  r: SqlRunner, token: string, recheckDays: number = config.ssoRecheckDays,
+): Promise<TokenOwner> {
+  if (!token.startsWith(TOKEN_PREFIX) || token.length < TOKEN_PREFIX.length + 20) return { status: "unknown" };
   const row = (await r.query(
-    `SELECT id, user_id, last_used_at FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL`,
-    [hash(token)]))[0];
-  if (!row) return null;
+    `SELECT t.id, t.user_id, t.last_used_at,
+            u.sso_seen_at > now() - ($2::float8 * interval '1 day') AS fresh
+       FROM api_tokens t JOIN users u ON u.id = t.user_id
+      WHERE t.token_hash = $1 AND t.revoked_at IS NULL`,
+    [hash(token), recheckDays]))[0];
+  if (!row) return { status: "unknown" };
+  if (!row.fresh) return { status: "stale" };
   const last = row.last_used_at ? new Date(row.last_used_at as string).getTime() : 0;
   if (Date.now() - last > 60_000) {
     await r.query("UPDATE api_tokens SET last_used_at = now() WHERE id = $1", [row.id]);
   }
-  return String(row.user_id);
+  return { status: "ok", userId: String(row.user_id) };
 }
